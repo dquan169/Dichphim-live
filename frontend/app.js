@@ -2031,38 +2031,44 @@
   function startYouTubePlayer() {
     el.video.hidden = true;
     el.ytHost.hidden = false;
-    el.ytHost.innerHTML = '<div id="yt-iframe-target"></div>';
     ensureAudioContext(false);
     prefetchAudioStems();
     const jobId = job.id;
     const vid = job.youtube_id;
+    const startSec = pendingSeekTime > 1.2 ? Math.floor(pendingSeekTime) : 0;
+    pendingSeekTime = 0;
+
+    // Gắn rõ referrerpolicy="strict-origin-when-cross-origin" để tránh lỗi YouTube Error 153 trên mọi trình duyệt
+    const iframe = document.createElement("iframe");
+    iframe.id = "yt-iframe-target";
+    iframe.allow = "autoplay; encrypted-media; picture-in-picture";
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    iframe.setAttribute("allowfullscreen", "");
+    const qs = new URLSearchParams({
+      enablejsapi: "1",
+      playsinline: "1",
+      rel: "0",
+      modestbranding: "1",
+      fs: "0",
+      iv_load_policy: "3",
+      cc_load_policy: "0",
+      start: String(startSec),
+      origin: location.origin,
+    });
+    iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(vid)}?${qs.toString()}`;
+    el.ytHost.replaceChildren(iframe);
+    hideStatus();
 
     loadYouTubeApi().then((YT) => {
       if (!job || job.id !== jobId) return;
-      const startSec = pendingSeekTime > 1.2 ? Math.floor(pendingSeekTime) : 0;
-      pendingSeekTime = 0;
       ytPlayer = new YT.Player("yt-iframe-target", {
-        videoId: vid,
-        width: "100%",
-        height: "100%",
-        playerVars: {
-          autoplay: 1,
-          playsinline: 1,
-          rel: 0,
-          modestbranding: 1,
-          fs: 0,
-          iv_load_policy: 3,
-          cc_load_policy: 0,
-          start: startSec,
-          origin: location.origin,
-        },
         events: {
           onReady: (ev) => {
             if (!job || job.id !== jobId) return;
             ytReady = true;
             applyAudioGains();
             hideStatus();
-            try { ev.target.playVideo(); } catch { /* ignore */ }
+            try { ev.target.playVideo(); } catch { /* người dùng chạm nút Play trên trình phát YouTube */ }
           },
           onStateChange: (ev) => {
             if (!job || job.id !== jobId) return;
@@ -2082,13 +2088,16 @@
               if (st === YT.PlayerState.PAUSED || st === YT.PlayerState.ENDED) persistActiveJob(true);
             }
           },
-          onError: () => {
+          onError: (ev) => {
             if (!job || job.id !== jobId) return;
-            setStatus({
-              title: "Video YouTube này không cho phép phát nhúng",
-              detail: "Chủ kênh đã tắt nhúng video. Bạn vẫn có thể xem lời thoại bên cạnh hoặc dán cookies.txt trong Cấu hình & API để tải luồng trực tiếp.",
-              error: true, showCfg: true, showHome: true,
-            });
+            const code = ev && ev.data;
+            if (code === 101 || code === 150) {
+              setStatus({
+                title: "Video YouTube này bị chủ kênh tắt phát nhúng",
+                detail: "Bản dịch lời thoại và thuyết minh đã sẵn sàng bên cạnh. Để tải trực tiếp luồng gốc của video bản quyền này, hãy dán cookies.txt trong «Cấu hình & API».",
+                error: true, showCfg: true, showHome: true,
+              });
+            }
           },
         },
       });
