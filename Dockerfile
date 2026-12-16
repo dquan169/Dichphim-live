@@ -5,6 +5,7 @@ ARG INSTALL_DEMUCS=0
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    WARMUP_WHISPER=0 \
     PORT=7860
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

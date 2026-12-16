@@ -114,21 +114,26 @@ def _run_tunnel(provider: str, last_synced: list[str | None]) -> bool:
         print(f"[tunnel] verified 200 OK: {u}", flush=True)
         _sync_hf(u, last_synced)
 
-        # Kiểm tra sức khoẻ định kỳ mỗi 45s (tự khởi động lại nếu đường hầm đứt sau khi VM ngủ)
-        fails = 0
+        # Kiểm tra sức khoẻ định kỳ mỗi 15s + phát hiện tức thì khi VM tỉnh giấc sau khi ngủ
         while not st["stop"] and p.poll() is None:
-            for _ in range(45):
+            for _ in range(15):
                 if st["stop"] or p.poll() is not None:
                     return
+                t_before = time.time()
                 time.sleep(1)
+                if time.time() - t_before > 5:
+                    print(f"[watchdog] VM wake detected, probing {u} immediately", flush=True)
+                    break
             if _probe_public(u):
-                fails = 0
-            else:
-                fails += 1
-                print(f"[watchdog] health probe failed ({fails}/2) for {u}", flush=True)
-                if fails >= 2:
-                    p.terminate()
-                    return
+                continue
+            print(f"[watchdog] health probe failed (1/2) for {u}, rechecking in 3s", flush=True)
+            time.sleep(3)
+            if st["stop"] or p.poll() is not None:
+                return
+            if not _probe_public(u):
+                print(f"[watchdog] health probe failed (2/2) for {u}, restarting tunnel", flush=True)
+                p.terminate()
+                return
 
     wd = threading.Thread(target=watchdog, args=(proc, state), daemon=True)
     wd.start()

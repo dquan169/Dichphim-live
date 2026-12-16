@@ -72,22 +72,37 @@
   let syncedVaultToServer = false;
   const api = (path) => `${apiBase}${path}`;
 
-  async function resolveApiBase() {
-    if (vault.api_base && vault.api_base.trim()) {
+  const isEphemeralTunnel = (u) => /\.(lhr\.life|trycloudflare\.com)(:\d+)?(\/|$)/i.test(String(u || ""));
+
+  async function fetchBackendJson() {
+    try {
+      const r = await fetch(`./backend.json?t=${Date.now()}`, { cache: "no-store" });
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.api) return String(d.api).trim().replace(/\/+$/, "");
+      }
+    } catch { /* ignore */ }
+    return "";
+  }
+
+  async function resolveApiBase(forceBackendJson = false) {
+    if (vault.api_base && isEphemeralTunnel(vault.api_base)) {
+      vault.api_base = "";
+      saveVault();
+    }
+    if (!forceBackendJson && vault.api_base && vault.api_base.trim()) {
       apiBase = vault.api_base.trim().replace(/\/+$/, "");
-      return;
+      return apiBase;
     }
     if (location.hostname.endsWith(".hf.space")) {
-      try {
-        const r = await fetch(`./backend.json?t=${Date.now()}`, { cache: "no-store" });
-        if (r.ok) {
-          const d = await r.json();
-          if (d && d.api) apiBase = String(d.api).replace(/\/+$/, "");
-        }
-      } catch { /* ignore */ }
-    } else {
-      apiBase = "";
+      const cfg = await fetchBackendJson();
+      if (cfg) {
+        apiBase = cfg;
+        return apiBase;
+      }
     }
+    apiBase = "";
+    return apiBase;
   }
 
   const el = {
@@ -1415,15 +1430,40 @@
       healthRetryTimer = setTimeout(async () => {
         await resolveApiBase();
         loadHealth();
-      }, 12000);
+      }, 5000);
+    }
+  }
+
+  async function fetchHealthAt(base) {
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tid = ctl ? setTimeout(() => ctl.abort(), 9000) : null;
+    try {
+      const r = await fetch(`${base}/api/health`, { cache: "no-store", signal: ctl ? ctl.signal : undefined });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return await r.json();
+    } finally {
+      if (tid) clearTimeout(tid);
     }
   }
 
   async function loadHealth() {
     try {
-      const r = await fetch(api("/api/health"), { cache: "no-store" });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const h = await r.json();
+      let h;
+      try {
+        h = await fetchHealthAt(apiBase);
+      } catch (firstErr) {
+        if (location.hostname.endsWith(".hf.space")) {
+          const fresh = await fetchBackendJson();
+          if (fresh && fresh !== apiBase) {
+            apiBase = fresh;
+            h = await fetchHealthAt(apiBase);
+          } else {
+            throw firstErr;
+          }
+        } else {
+          throw firstErr;
+        }
+      }
       backendOnline = true;
       clearTimeout(healthRetryTimer);
 
@@ -1439,7 +1479,7 @@
       } else {
         el.sys.append(chipEl("off", "Chưa có AI", "Cần cấu hình GEMINI_API_KEY"));
       }
-      el.sys.append(chipEl(h.demucs ? "on" : "off", "Tách giọng AI", h.demucs ? "Demucs sẵn sàng" : "Chưa cài Demucs"));
+      el.sys.append(chipEl(h.demucs ? "on" : "off", "Tách giọng AI", h.demucs ? "Demucs sẵn sàng" : "Giảm nhỏ tiếng gốc"));
       if (h.cookies || (syncedPub && syncedPub.has_cookies)) {
         el.sys.append(chipEl("on", "Cookies", "Đã nạp cookies.txt"));
       }
@@ -1461,7 +1501,7 @@
       }
 
       if (!h.demucs) {
-        const b = $("#audio-separate"); b.disabled = true; b.dataset.locked = "1"; b.title = "Máy chủ chưa cài Demucs";
+        const b = $("#audio-separate"); b.disabled = true; b.dataset.locked = "1"; b.title = "Máy chủ dùng chế độ giảm nhỏ tiếng gốc siêu nhanh";
         if (settings.audio_mode === "separate") settings.audio_mode = "duck";
         renderSettings();
       }
@@ -1475,9 +1515,9 @@
       if (vault.gemini_api_key) {
         el.sys.append(chipEl("on", `API đã lưu (${maskKey(vault.gemini_api_key)})`, "Khoá Gemini được lưu vĩnh viễn trên thiết bị, sẽ tự đồng bộ khi máy chủ trực tuyến"));
       }
-      el.sys.append(chipEl("standby", "Đang chờ máy chủ AI…", "Đang tự động thử kết nối lại mỗi 12 giây"));
+      el.sys.append(chipEl("standby", "Đang kết nối lại máy chủ AI…", "Đang tự động kết nối lại sau mỗi 5 giây"));
       showNotice(
-        '<span>Giao diện <b>dquan169</b> hoạt động 24/7 và đã lưu cấu hình của bạn trên trình duyệt, nhưng máy chủ xử lý video AI hiện tạm nghỉ hoặc đang khởi động lại (tự kết nối lại sau 12 giây).</span>' +
+        '<span>Giao diện <b>dquan169</b> chạy 24/7 và đã lưu cấu hình của bạn, nhưng máy chủ xử lý tạm nghỉ (tự kết nối lại sau 5 giây). Để chạy 24/7 không gián đoạn, gắn link Render/Koyeb trong Cấu hình.</span>' +
         '<button type="button" class="link-btn" id="notice-cfg-btn">Cấu hình máy chủ / API</button>'
       );
       $("#notice-cfg-btn")?.addEventListener("click", openConfigModal);
@@ -1495,7 +1535,7 @@
       el.cfgServerBadge.textContent = "Máy chủ riêng 24/7";
       el.cfgServerBadge.classList.add("active");
     } else {
-      el.cfgServerBadge.textContent = backendOnline ? "Đang trực tuyến" : "Tự động (backend.json)";
+      el.cfgServerBadge.textContent = backendOnline ? "Đang trực tuyến 24/7" : "Đang kết nối đám mây";
       el.cfgServerBadge.classList.toggle("active", backendOnline);
     }
 
@@ -1635,17 +1675,31 @@
       if (vault.gemini_api_key) body.gemini_api_key = vault.gemini_api_key;
       if (vault.gemini_model) body.gemini_model = vault.gemini_model;
 
-      const res = await fetch(api("/api/jobs"), {
+      const postJob = () => fetch(api("/api/jobs"), {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(body),
       });
+
+      let res;
+      try {
+        res = await postJob();
+        if (res.status >= 502 && res.status <= 504) throw new Error(`HTTP ${res.status}`);
+      } catch (firstErr) {
+        if (location.hostname.endsWith(".hf.space")) {
+          await resolveApiBase(true);
+        }
+        await new Promise((r) => setTimeout(r, 1800));
+        res = await postJob();
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Không tạo được phiên dịch");
+      backendOnline = true;
+      el.notice.hidden = true;
       openJob(data, { resumeTime: Number(opts.resumeTime || 0) });
     } catch (err) {
-      const msg = err && /Failed to fetch|NetworkError|Load failed/i.test(String(err.message || err))
-        ? "Không kết nối được máy chủ xử lý video AI. Hãy đợi vài giây hoặc nhập địa chỉ máy chủ 24/7 trong Cấu hình."
+      const msg = err && /Failed to fetch|NetworkError|Load failed|HTTP 50[234]/i.test(String(err.message || err))
+        ? "Máy chủ xử lý video AI đang khởi động lại, vui lòng đợi 5–10 giây rồi bấm Dịch ngay lại."
         : (err.message || "Không tạo được phiên dịch");
       if (!el.watch.hidden) {
         setStatus({ title: "Chưa kết nối được máy chủ AI", detail: msg, error: true, retry: true, showCfg: true, showHome: true });
@@ -1654,6 +1708,7 @@
         $("#err-notice-cfg")?.addEventListener("click", openConfigModal);
         shake();
       }
+      scheduleHealthRetry();
     } finally {
       el.submit.disabled = false; el.submit.querySelector(".btn-label").textContent = "Dịch ngay";
     }
