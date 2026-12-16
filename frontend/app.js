@@ -1,4 +1,4 @@
-/* Dịch Phim Live – frontend (Giáng Sinh & Tết Đinh Mùi 2027) */
+/* Dịch Phim Live – frontend (Giáng Sinh 2027 & Tết Đinh Mùi 2027) */
 (() => {
   "use strict";
   const $ = (s) => document.querySelector(s);
@@ -8,7 +8,7 @@
     audio_mode: "separate", chunk_seconds: "15",
     target_lang: "vi", sub_mode: "both", sub_size: "100",
     dub_vol: 100, orig_vol: 80,
-    theme: "festive", fx: true,
+    theme: "tet2027", fx: true,
   };
   const NEED_SEGMENTS = 1;
   const ACTIVE_JOB_KEY = "dpl-active-job";
@@ -36,7 +36,6 @@
     return k.length >= 6 ? `••••${k.slice(-4)}` : "••••";
   }
 
-  // Mã định danh thiết bị (cho phép lưu lịch sử kể cả ở chế độ Khách không cần tài khoản)
   let clientId = "";
   try {
     clientId = localStorage.getItem(CLIENT_ID_KEY) || "";
@@ -48,7 +47,6 @@
     clientId = "g_session";
   }
 
-  // Trạng thái tài khoản tuỳ chọn (Khách hoặc đã đăng nhập)
   let auth = { token: "", user: null };
   try {
     const rawAuth = JSON.parse(localStorage.getItem(AUTH_KEY) || "{}");
@@ -93,16 +91,18 @@
   }
 
   const el = {
-    brand: $("#brand-link"),
+    brand: $("#brand-link"), brandSeasonMark: $("#brand-season-mark"),
+    seasonBadge: $("#season-badge"), heroLead: $("#hero-lead"), footGreeting: $("#foot-greeting"),
     hero: $("#hero"), watch: $("#watch"), form: $("#url-form"), input: $("#url-input"), submit: $("#submit-btn"),
     notice: $("#config-notice"), hint: $("#settings-hint"), sys: $("#sys-status"), newBtn: $("#new-btn"),
     recentStrip: $("#recent-strip"), recentCards: $("#recent-cards"), openHistoryFromHero: $("#open-history-from-hero"),
-    video: $("#video"), player: $("#player-wrap"), subOrig: $("#sub-orig"), subTr: $("#sub-tr"), subs: $("#sub-overlay"),
+    video: $("#video"), ytHost: $("#yt-player-host"), player: $("#player-wrap"), subOrig: $("#sub-orig"), subTr: $("#sub-tr"), subs: $("#sub-overlay"),
     status: $("#player-status"), statusTitle: $("#status-title"), statusDetail: $("#status-detail"),
     statusSpinner: $("#status-spinner"), statusProgress: $("#status-progress"), statusBar: $("#status-bar"),
     playBtn: $("#play-btn"), resumeJobBtn: $("#resume-job-btn"), retryBtn: $("#retry-btn"),
     errCookiesBtn: $("#error-cookies-btn"), statusHomeBtn: $("#status-home-btn"),
     audioUnlockBtn: $("#audio-unlock-btn"),
+    fsRotateBtn: $("#fs-rotate-btn"), fsRotateLabel: $("#fs-rotate-label"),
     fsBtn: $("#fs-btn"), fsIconEnter: $("#fs-icon-enter"), fsIconExit: $("#fs-icon-exit"), fsBtnLabel: $("#fs-btn-label"),
     toolbarFsBtn: $("#toolbar-fs-btn"), toolbarFsLabel: $("#toolbar-fs-label"),
     fsMixerBtn: $("#fs-mixer-btn"), fsMixerPop: $("#fs-mixer-pop"),
@@ -116,15 +116,12 @@
     femaleVoice: $("#female-voice"), maleVoice: $("#male-voice"), aiVoice: $("#ai-voice"),
     fieldFemale: $("#field-female-voice"), fieldMale: $("#field-male-voice"), fieldAi: $("#field-ai-voice"), fieldStyle: $("#field-style"),
     previewFemaleBtn: $("#preview-female-btn"), previewMaleBtn: $("#preview-male-btn"), previewAiBtn: $("#preview-ai-btn"),
-    // In-player live voice bar
     watchVoiceBar: $("#watch-voice-bar"), liveVoiceStatus: $("#live-voice-status"),
     watchFemaleVoice: $("#watch-female-voice"), watchMaleVoice: $("#watch-male-voice"),
     watchAiVoice: $("#watch-ai-voice"), watchDubStyle: $("#watch-dub-style"),
     wslotFemale: $("#wslot-female"), wslotMale: $("#wslot-male"), wslotAi: $("#wslot-ai"), wslotStyle: $("#wslot-style"),
-    // Theme & FX
     fxToggleBtn: $("#fx-toggle-btn"), fxToggleLabel: $("#fx-toggle-label"),
     festiveCanvas: $("#festive-canvas"),
-    // Right-side 3-bar Hamburger Menu & Drawer
     menuBtn: $("#menu-btn"), menuUserDot: $("#menu-user-dot"),
     drawerBackdrop: $("#drawer-backdrop"), drawer: $("#side-drawer"), closeDrawerBtn: $("#close-drawer-btn"),
     drawerAvatar: $("#drawer-avatar"), drawerUserName: $("#drawer-user-name"), drawerUserSub: $("#drawer-user-sub"),
@@ -137,7 +134,6 @@
     authDisplayName: $("#auth-display-name"), authUsername: $("#auth-username"), authPassword: $("#auth-password"),
     authMsg: $("#auth-msg"), authSubmitBtn: $("#auth-submit-btn"), useGuestBtn: $("#use-guest-btn"),
     drawerOpenConfigBtn: $("#drawer-open-config-btn"),
-    // Config modal
     openCfg: $("#open-config-btn"), modal: $("#config-modal"), cfgForm: $("#config-form"),
     closeCfg: $("#close-config-btn"), cancelCfg: $("#cancel-config-btn"), saveCfg: $("#save-config-btn"),
     cfgKey: $("#cfg-gemini-key"), cfgModel: $("#cfg-gemini-model"), cfgKeyBadge: $("#cfg-key-badge"),
@@ -153,24 +149,50 @@
   settings.orig_vol = Number.isFinite(+settings.orig_vol) ? Math.max(0, Math.min(150, +settings.orig_vol)) : 80;
   if (!["auto", "female", "male", "ai", "off"].includes(settings.voice)) settings.voice = "auto";
   if (!settings.ai_voice) settings.ai_voice = "ai_review";
-  if (!["festive", "tet", "noel"].includes(settings.theme)) settings.theme = "festive";
+  // Tự nâng cấp mã chủ đề cũ sang 2 diện mạo mới Giáng Sinh 2027 & Tết 2027
+  if (settings.theme === "noel") settings.theme = "noel2027";
+  else if (settings.theme === "festive" || settings.theme === "tet") settings.theme = "tet2027";
+  if (!["noel2027", "tet2027"].includes(settings.theme)) settings.theme = "tet2027";
   settings.fx = settings.fx !== false;
   const save = () => { try { localStorage.setItem("dpl-settings", JSON.stringify(settings)); } catch { /* ignore */ } };
 
-  // ---------------- festive theme & snow/blossom ambient canvas ----------------
+  // ---------------- 2 chủ đề lung linh hoàn toàn mới: Giáng Sinh 2027 & Tết 2027 ----------------
+  const THEME_COPY = {
+    noel2027: {
+      brandSub: "Giáng Sinh An Lành 2027",
+      badge: "❄ Giáng Sinh An Lành 2027 · Mùa Phim Đêm Đông ❄",
+      lead: "Rạp phim AI đêm Giáng Sinh 2027 — xem mượt mọi nền tảng YouTube, Facebook, Bilibili, TikTok, Douyin với phụ đề song ngữ, giọng Nam, Nữ hoặc Tiếng AI trực tiếp.",
+      footer: "Chúc Mừng Giáng Sinh An Lành 2027",
+      docTitle: "Dịch Phim Live · Giáng Sinh 2027",
+    },
+    tet2027: {
+      brandSub: "Xuân Đinh Mùi 2027",
+      badge: "✦ Chúc Mừng Xuân Đinh Mùi 2027 · Rạp Phim Khai Xuân ✦",
+      lead: "Rạp phim AI mùa Xuân Đinh Mùi 2027 — xem mượt mọi nền tảng YouTube, Facebook, Bilibili, TikTok, Douyin với phụ đề song ngữ, giọng Nam, Nữ hoặc Tiếng AI trực tiếp.",
+      footer: "Chúc Mừng Năm Mới · Xuân Đinh Mùi 2027",
+      docTitle: "Dịch Phim Live · Tết Đinh Mùi 2027",
+    },
+  };
+
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", settings.theme);
     document.body.classList.toggle("fx-off", !settings.fx);
     document.querySelectorAll(".theme-chip").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.themeVal === settings.theme));
     });
+    const copy = THEME_COPY[settings.theme] || THEME_COPY.tet2027;
+    if (el.brandSeasonMark) el.brandSeasonMark.textContent = copy.brandSub;
+    if (el.seasonBadge) el.seasonBadge.textContent = copy.badge;
+    if (el.heroLead) el.heroLead.textContent = copy.lead;
+    if (el.footGreeting) el.footGreeting.textContent = copy.footer;
+    if (!job) document.title = copy.docTitle;
     el.fxToggleBtn.setAttribute("aria-pressed", String(settings.fx));
     el.fxToggleLabel.textContent = settings.fx ? "Hiệu ứng" : "Đã tắt";
   }
 
   document.querySelectorAll(".theme-chip").forEach((b) => {
     b.addEventListener("click", () => {
-      settings.theme = b.dataset.themeVal || "festive";
+      settings.theme = b.dataset.themeVal === "noel2027" ? "noel2027" : "tet2027";
       save();
       applyTheme();
       resetFestiveParticles();
@@ -183,9 +205,11 @@
     applyTheme();
   });
 
+  // Canvas hiệu ứng riêng cho từng chủ đề: tuyết pha lê 6 cánh + sao (Noel 2027) vs hoa mai 5 cánh + hoa đào + pháo hoa ánh kim (Tết 2027)
   const fxCtx = el.festiveCanvas ? el.festiveCanvas.getContext("2d") : null;
   let fxParticles = [];
-  let fxW = 0, fxH = 0;
+  let fxSparks = [];
+  let fxW = 0, fxH = 0, lastBurstAt = 0;
 
   function resizeFestiveCanvas() {
     if (!el.festiveCanvas) return;
@@ -198,64 +222,155 @@
   }
 
   function spawnParticle(randomY = false) {
-    const t = settings.theme;
-    const kind = t === "noel" ? "snow" : t === "tet" ? "petal" : (Math.random() < 0.56 ? "snow" : "petal");
-    const color = kind === "snow"
-      ? `rgba(255, 250, 240, ${(0.28 + Math.random() * 0.42).toFixed(2)})`
-      : (Math.random() < 0.72
-        ? `rgba(248, 200, 74, ${(0.34 + Math.random() * 0.36).toFixed(2)})`
-        : `rgba(244, 128, 146, ${(0.30 + Math.random() * 0.30).toFixed(2)})`);
+    const isNoel = settings.theme === "noel2027";
+    if (isNoel) {
+      const crystal = Math.random() < 0.42;
+      return {
+        kind: crystal ? "crystal" : "bokeh",
+        color: crystal
+          ? `rgba(220, 246, 255, ${(0.35 + Math.random() * 0.45).toFixed(2)})`
+          : (Math.random() < 0.55
+            ? `rgba(248, 218, 120, ${(0.28 + Math.random() * 0.38).toFixed(2)})`
+            : `rgba(128, 234, 255, ${(0.24 + Math.random() * 0.34).toFixed(2)})`),
+        x: Math.random() * (fxW || 1200),
+        y: randomY ? Math.random() * (fxH || 800) : -18,
+        r: crystal ? (4.0 + Math.random() * 4.5) : (1.6 + Math.random() * 2.8),
+        vy: 0.35 + Math.random() * 0.72,
+        vx: -0.25 + Math.random() * 0.5,
+        phase: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.022,
+        angle: Math.random() * Math.PI * 2,
+      };
+    }
+    // Tết 2027: hoa mai vàng 5 cánh + cánh đào hồng + ánh kim lấp lánh
+    const roll = Math.random();
+    const kind = roll < 0.34 ? "mai" : roll < 0.72 ? "petal" : "gold";
     return {
-      kind, color,
+      kind,
+      color: kind === "mai"
+        ? `rgba(255, 212, 78, ${(0.45 + Math.random() * 0.40).toFixed(2)})`
+        : kind === "petal"
+          ? `rgba(255, 146, 174, ${(0.36 + Math.random() * 0.38).toFixed(2)})`
+          : `rgba(255, 226, 128, ${(0.35 + Math.random() * 0.45).toFixed(2)})`,
       x: Math.random() * (fxW || 1200),
-      y: randomY ? Math.random() * (fxH || 800) : -14,
-      r: kind === "snow" ? (1.5 + Math.random() * 2.4) : (3.2 + Math.random() * 3.2),
-      vy: 0.35 + Math.random() * 0.75,
-      vx: -0.25 + Math.random() * 0.5,
+      y: randomY ? Math.random() * (fxH || 800) : -18,
+      r: kind === "mai" ? (4.4 + Math.random() * 3.4) : kind === "petal" ? (3.5 + Math.random() * 3.0) : (1.5 + Math.random() * 2.1),
+      vy: 0.38 + Math.random() * 0.78,
+      vx: -0.32 + Math.random() * 0.64,
       phase: Math.random() * Math.PI * 2,
-      spin: (Math.random() - 0.5) * 0.03,
+      spin: (Math.random() - 0.5) * 0.032,
       angle: Math.random() * Math.PI * 2,
     };
   }
 
-  function resetFestiveParticles() {
-    const count = window.innerWidth < 720 ? 18 : 32;
-    fxParticles = Array.from({ length: count }, () => spawnParticle(true));
+  function spawnTetFirework() {
+    const cx = (0.14 + Math.random() * 0.72) * (fxW || 1200);
+    const cy = (0.08 + Math.random() * 0.28) * (fxH || 800);
+    const hue = Math.random() < 0.65 ? 44 : 348;
+    const n = 16;
+    for (let k = 0; k < n; k++) {
+      const a = (Math.PI * 2 * k) / n + (Math.random() - 0.5) * 0.18;
+      const sp = 0.7 + Math.random() * 1.6;
+      fxSparks.push({
+        x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 1.0, decay: 0.015 + Math.random() * 0.01, hue,
+      });
+    }
   }
 
-  function stepFestiveCanvas() {
+  function resetFestiveParticles() {
+    const count = window.innerWidth < 720 ? 22 : 42;
+    fxParticles = Array.from({ length: count }, () => spawnParticle(true));
+    fxSparks = [];
+  }
+
+  function drawSnowCrystal(ctx, r) {
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (let k = 0; k < 3; k++) {
+      const a = (k * Math.PI) / 3;
+      const dx = Math.cos(a) * r, dy = Math.sin(a) * r;
+      ctx.moveTo(-dx, -dy); ctx.lineTo(dx, dy);
+    }
+    ctx.stroke();
+  }
+
+  function drawMaiBlossom(ctx, r) {
+    const pr = r * 0.44;
+    const d = r * 0.52;
+    for (let k = 0; k < 5; k++) {
+      const a = (k * Math.PI * 2) / 5;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * d, Math.sin(a) * d, pr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(220, 42, 58, 0.8)";
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function stepFestiveCanvas(now = 0) {
     if (!fxCtx || !settings.fx || document.hidden || isAnyFs()) return;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     fxCtx.clearRect(0, 0, fxW, fxH);
+
     for (let i = 0; i < fxParticles.length; i++) {
       const p = fxParticles[i];
-      p.phase += 0.015;
+      p.phase += 0.016;
       p.y += p.vy;
-      p.x += p.vx + Math.sin(p.phase) * 0.35;
+      p.x += p.vx + Math.sin(p.phase) * 0.4;
       p.angle += p.spin;
-      if (p.y > fxH + 18 || p.x < -24 || p.x > fxW + 24) {
+      if (p.y > fxH + 22 || p.x < -28 || p.x > fxW + 28) {
         fxParticles[i] = spawnParticle(false);
         continue;
       }
       fxCtx.save();
       fxCtx.translate(p.x, p.y);
+      fxCtx.rotate(p.angle);
       fxCtx.fillStyle = p.color;
-      if (p.kind === "snow") {
+      fxCtx.strokeStyle = p.color;
+      if (p.kind === "crystal") {
+        drawSnowCrystal(fxCtx, p.r);
+      } else if (p.kind === "mai") {
+        drawMaiBlossom(fxCtx, p.r);
+      } else if (p.kind === "petal") {
         fxCtx.beginPath();
-        fxCtx.arc(0, 0, p.r, 0, Math.PI * 2);
+        fxCtx.ellipse(0, 0, p.r, p.r * 0.56, 0, 0, Math.PI * 2);
         fxCtx.fill();
       } else {
-        fxCtx.rotate(p.angle);
         fxCtx.beginPath();
-        fxCtx.ellipse(0, 0, p.r, p.r * 0.55, 0, 0, Math.PI * 2);
+        fxCtx.arc(0, 0, p.r, 0, Math.PI * 2);
         fxCtx.fill();
       }
       fxCtx.restore();
     }
-  }
-  window.addEventListener("resize", () => { resizeFestiveCanvas(); resetFestiveParticles(); }, { passive: true });
 
-  // ---------------- job, active session & dual-audio state ----------------
+    // Pháo hoa ánh kim nhẹ nhàng cho chủ đề Tết 2027
+    if (settings.theme === "tet2027" && el.watch.hidden) {
+      if (now - lastBurstAt > 3600) {
+        lastBurstAt = now;
+        spawnTetFirework();
+      }
+      for (let i = fxSparks.length - 1; i >= 0; i--) {
+        const s = fxSparks[i];
+        s.x += s.vx; s.y += s.vy; s.vy += 0.018; s.vx *= 0.985;
+        s.life -= s.decay;
+        if (s.life <= 0) { fxSparks.splice(i, 1); continue; }
+        fxCtx.fillStyle = `hsla(${s.hue}, 100%, 68%, ${(s.life * 0.62).toFixed(2)})`;
+        fxCtx.beginPath();
+        fxCtx.arc(s.x, s.y, 1.8 * s.life + 0.6, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+    }
+  }
+  window.addEventListener("resize", () => {
+    resizeFestiveCanvas();
+    resetFestiveParticles();
+    if (el.player.classList.contains("fs-rotated")) syncRotatedDimensions();
+  }, { passive: true });
+
+  // ---------------- job, YouTube IFrame Player API & dual-audio state ----------------
   let job = null, cues = [], hls = null, pollTimer = null, started = false, lastCueKey = null, activeIdx = -1;
   let lastStatus = null;
   let pendingSeekTime = 0;
@@ -263,23 +378,97 @@
   let dubMuted = false, origMuted = false;
   let jobOrigOverride = null;
 
+  // YouTube official IFrame Player API state
+  let ytPlayer = null, ytReady = false, ytPlaying = false, ytApiPromise = null;
+
   let audioCtx = null, mediaElSource = null, origGain = null, dubGain = null, masterScale = null;
   let usingNativeHls = false, mediaTapReady = false;
-  const voiceBuffers = new Map();        // segIdx -> "loading" | AudioBuffer
-  const voiceBufferVersions = new Map(); // segIdx -> voice_ver đã nạp
+  const voiceBuffers = new Map();
+  const voiceBufferVersions = new Map();
   const bgBuffers = new Map();
   let activeVoiceNode = null, activeVoiceSeg = -1, activeVoiceCtxStart = 0, activeVoiceVideoAnchor = 0;
   let activeBgNode = null, activeBgSeg = -1;
 
-  // Preview audio player for voice presets
   let previewAudio = null, previewBtnActive = null;
 
-  // Native TextTrack dự phòng cho chế độ toàn màn hình riêng của thẻ <video> (ví dụ iOS Safari)
   let nativeTrack = null;
   try {
     nativeTrack = el.video.addTextTrack("subtitles", "Dịch Phim Live", "vi");
     nativeTrack.mode = "disabled";
   } catch { /* ignore */ }
+
+  // Unified playback helpers (cho cả chế độ HLS <video> lẫn YouTube IFrame chính thức!)
+  const isYtMode = () => Boolean(job && job.player_mode === "youtube" && job.youtube_id);
+  function getPlayerTime() {
+    if (isYtMode()) {
+      try { return (ytPlayer && ytReady && typeof ytPlayer.getCurrentTime === "function") ? (Number(ytPlayer.getCurrentTime()) || 0) : 0; } catch { return 0; }
+    }
+    return Number(el.video.currentTime) || 0;
+  }
+  function isPlayerPlaying() {
+    if (isYtMode()) return Boolean(ytPlayer && ytReady && ytPlaying);
+    return !el.video.paused && !el.video.seeking && !el.video.ended && el.video.readyState >= 2;
+  }
+  function getPlayerRate() {
+    if (isYtMode()) {
+      try { return (ytPlayer && ytReady && typeof ytPlayer.getPlaybackRate === "function") ? (Number(ytPlayer.getPlaybackRate()) || 1) : 1; } catch { return 1; }
+    }
+    return el.video.playbackRate || 1;
+  }
+  function playMedia() {
+    ensureAudioContext(true);
+    if (isYtMode()) {
+      try { if (ytPlayer && ytReady) ytPlayer.playVideo(); } catch { /* ignore */ }
+      return Promise.resolve();
+    }
+    return el.video.play();
+  }
+  function pauseMedia() {
+    if (isYtMode()) {
+      try { if (ytPlayer && ytReady) ytPlayer.pauseVideo(); } catch { /* ignore */ }
+      return;
+    }
+    el.video.pause();
+  }
+  function seekMedia(t) {
+    const clamped = Math.max(0, Number(t) || 0);
+    if (isYtMode()) {
+      try { if (ytPlayer && ytReady) ytPlayer.seekTo(clamped, true); } catch { /* ignore */ }
+      prefetchAudioStems();
+      syncDualAudio(true);
+      return;
+    }
+    el.video.currentTime = clamped;
+  }
+
+  function loadYouTubeApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+    if (ytApiPromise) return ytApiPromise;
+    ytApiPromise = new Promise((resolve) => {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof prev === "function") try { prev(); } catch { /* ignore */ }
+        resolve(window.YT);
+      };
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      tag.async = true;
+      document.head.appendChild(tag);
+    });
+    return ytApiPromise;
+  }
+
+  function destroyYtPlayer() {
+    ytReady = false;
+    ytPlaying = false;
+    if (ytPlayer) {
+      try { ytPlayer.destroy(); } catch { /* ignore */ }
+      ytPlayer = null;
+    }
+    el.ytHost.innerHTML = "";
+    el.ytHost.hidden = true;
+    el.video.hidden = false;
+  }
 
   // ---------------- Lịch sử xem & lưu phiên đang xem (không mất khi F5) ----------------
   let historyItems = [];
@@ -302,7 +491,7 @@
 
   function persistActiveJob(forceServerSync = false) {
     if (!job || !job.id) return;
-    const curTime = started && Number.isFinite(el.video.currentTime) ? Math.max(0, el.video.currentTime) : (pendingSeekTime || 0);
+    const curTime = started ? getPlayerTime() : (pendingSeekTime || 0);
     const info = job.info || {};
     const entry = {
       id: job.id,
@@ -315,7 +504,7 @@
       target_lang: (job.options && job.options.target_lang) || settings.target_lang,
       duration: info.duration || null,
       published_duration: Number(job.published_duration || 0),
-      last_time: Number(curTime.toFixed(1)),
+      last_time: Number(Math.max(0, curTime).toFixed(1)),
       cue_count: cues.length || Number(job.cue_count || 0),
       options: job.options || null,
       updated_at: Date.now() / 1000,
@@ -466,7 +655,6 @@
     el.historyCountBadge.textContent = String(historyItems.length);
     el.clearHistoryBtn.hidden = historyItems.length === 0;
 
-    // 1. Danh sách trong ngăn kéo Menu
     if (!historyItems.length) {
       el.historyList.innerHTML = '<li class="history-empty">Chưa có lịch sử xem. Hãy dán một link phim để bắt đầu dịch!</li>';
     } else {
@@ -532,7 +720,6 @@
       el.historyList.replaceChildren(frag);
     }
 
-    // 2. Thanh "Tiếp tục xem gần đây" trên trang chủ (tối đa 3 mục)
     if (!historyItems.length) {
       el.recentStrip.hidden = true;
     } else {
@@ -771,7 +958,7 @@
 
   function updateAudioUnlockBanner() {
     const needUnlock = Boolean(
-      job && job.dual_audio && started && !el.video.paused &&
+      job && job.dual_audio && started && isPlayerPlaying() &&
       audioCtx && audioCtx.state === "suspended" &&
       job.options && job.options.voice !== "off"
     );
@@ -795,7 +982,7 @@
         return null;
       }
     }
-    if (!mediaElSource && !usingNativeHls && audioCtx) {
+    if (!mediaElSource && !usingNativeHls && !isYtMode() && audioCtx) {
       try {
         mediaElSource = audioCtx.createMediaElementSource(el.video);
         mediaElSource.connect(origGain);
@@ -816,7 +1003,7 @@
     const voiceOff = Boolean(job && job.options && job.options.voice === "off");
     const oGain = (origMuted ? 0 : effectiveOrigVol()) / 100;
     const dGain = (dubMuted || voiceOff ? 0 : effectiveDubVol()) / 100;
-    const vidScale = (!usingNativeHls && el.video.muted) ? 0 : (usingNativeHls ? 1 : el.video.volume);
+    const vidScale = isYtMode() ? 1 : ((!usingNativeHls && el.video.muted) ? 0 : (usingNativeHls ? 1 : el.video.volume));
 
     if (audioCtx && origGain && dubGain && masterScale) {
       const now = audioCtx.currentTime;
@@ -824,7 +1011,13 @@
       dubGain.gain.setTargetAtTime(dGain, now, 0.015);
       masterScale.gain.setTargetAtTime(vidScale, now, 0.015);
     }
-    if (!mediaTapReady && !usingNativeHls) {
+    if (isYtMode() && ytPlayer && ytReady) {
+      try {
+        const ytVol = Math.round(Math.max(0, Math.min(100, oGain * 100)));
+        if (ytVol <= 0) ytPlayer.mute();
+        else { ytPlayer.unMute(); ytPlayer.setVolume(ytVol); }
+      } catch { /* ignore */ }
+    } else if (!mediaTapReady && !usingNativeHls) {
       try { el.video.volume = Math.max(0, Math.min(1, oGain)); } catch { /* iOS read-only */ }
     }
   }
@@ -889,7 +1082,6 @@
   window.addEventListener("pointerdown", unlockOnGesture, { passive: true });
   window.addEventListener("keydown", unlockOnGesture, { passive: true });
 
-  // Popover chỉnh âm lượng ngay trong khung toàn màn hình
   function closeFsMixer() {
     el.fsMixerPop.hidden = true;
     el.fsMixerBtn.setAttribute("aria-expanded", "false");
@@ -1140,7 +1332,7 @@
         male_voice: job.options.male_voice,
         ai_voice: job.options.ai_voice || settings.ai_voice,
         dub_style: job.options.dub_style || settings.dub_style,
-        current_time: started ? (el.video.currentTime || 0) : 0,
+        current_time: started ? getPlayerTime() : 0,
       };
       const res = await fetch(api(`/api/jobs/${job.id}/voice`), {
         method: "POST",
@@ -1254,7 +1446,7 @@
 
       if (!hasGemini && h.whisper) {
         showNotice(
-          '<span>Chưa gắn <code>GEMINI_API_KEY</code> — bạn vẫn xem ngay bằng <b>Whisper miễn phí</b>, hoặc nhập Gemini Key một lần để lưu vĩnh viễn và dịch thoại mượt hơn.</span>' +
+          '<span>Chưa gắn <code>GEMINI_API_KEY</code> — bạn vẫn xem ngay bằng <b>Whisper miễn phí</b>, hoặc nhập Gemini Key một lần để lưu vĩnh viễn và dịch YouTube mượt hơn.</span>' +
           '<button type="button" class="link-btn" id="notice-cfg-btn">Nhập Gemini API Key</button>'
         );
         $("#notice-cfg-btn")?.addEventListener("click", openConfigModal);
@@ -1379,7 +1571,6 @@
     await loadHealth();
   });
 
-  // Lưu cấu hình KHÔNG BAO GIỜ đưa người dùng về trang chủ khi đang xem video!
   el.cfgForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     el.saveCfg.disabled = true;
@@ -1416,6 +1607,7 @@
   el.form.addEventListener("submit", async (e) => {
     e.preventDefault();
     ensureAudioContext(true);
+    el.input.blur();
     await createJob(el.input.value.trim());
   });
 
@@ -1479,7 +1671,7 @@
     dubMuted = false; origMuted = false;
     if (data.options && data.options.voice === "off") jobOrigOverride = 100;
     else if (data.options && data.options.audio_mode === "mute") jobOrigOverride = 0;
-    else if (data.options && data.options.audio_mode === "duck") jobOrigOverride = Math.min(Number(settings.orig_vol), 55);
+    else if (data.player_mode === "youtube" || (data.options && data.options.audio_mode === "duck")) jobOrigOverride = Math.min(Number(settings.orig_vol), 45);
     else jobOrigOverride = null;
 
     history.replaceState(null, "", `#job=${data.id}`);
@@ -1496,7 +1688,6 @@
     poll();
   }
 
-  // Mở chế độ khôi phục ngay tại trang xem nếu phiên cũ đã hết hạn (KHÔNG đẩy người dùng về trang chủ!)
   function openRecoveryView(saved) {
     resetPlayer();
     recoveryItem = saved;
@@ -1525,7 +1716,6 @@
       const res = await fetch(api(`/api/jobs/${reqJobId}?since=${cues.length}`), { cache: "no-store" });
       if (!job || job.id !== reqJobId) return;
       if (res.status === 404) {
-        // KHÔNG BAO GIỜ tự đẩy về trang chủ!
         if (!started && job.url) {
           const snap = loadActiveJobSnapshot() || { id: job.id, url: job.url, title: job.info?.title || job.url, thumbnail: job.info?.thumbnail, last_time: pendingSeekTime };
           openRecoveryView(snap);
@@ -1552,7 +1742,13 @@
     const id = job && job.id;
     if (!id || d.id !== id) return;
     const prevTitle = job.info && job.info.title;
+    const prevMode = job.player_mode;
     job = d;
+    if (d.player_mode === "youtube" && prevMode !== "youtube" && d.options && d.options.voice !== "off" && jobOrigOverride === null) {
+      jobOrigOverride = Math.min(Number(settings.orig_vol), 45);
+      renderVolumeUi();
+    }
+
     if (d.cues && d.cues.length) {
       let added = false;
       for (const c of d.cues) {
@@ -1585,7 +1781,7 @@
 
     el.sub.innerHTML = "";
     if (info.is_live) { const t = document.createElement("span"); t.className = "live-tag"; t.textContent = "LIVE"; el.sub.append(t); }
-    const engineLabel = d.engine === "gemini" ? "Gemini AI" : "Whisper AI";
+    const engineLabel = d.player_mode === "youtube" ? "YouTube HD · Gemini AI" : (d.engine === "gemini" ? "Gemini AI" : "Whisper AI");
     const voiceBadge = d.options.voice === "ai"
       ? "Tiếng AI"
       : d.options.voice === "off"
@@ -1620,7 +1816,9 @@
       } else if (d.status === "processing") {
         const total = d.segments_total ? `/${d.segments_total}` : "";
         setStatus({
-          title: d.segments_received ? "Đang dịch và lồng tiếng những đoạn đầu…" : "Đang nhận luồng video…",
+          title: d.player_mode === "youtube"
+            ? "Đang dịch trực tiếp YouTube bằng Gemini AI…"
+            : (d.segments_received ? "Đang dịch và lồng tiếng những đoạn đầu…" : "Đang nhận luồng video…"),
           detail: d.segments_received
             ? `Đã xong ${d.segments_done}${total} đoạn. Video sẽ tự phát ngay khi ${Math.min(NEED_SEGMENTS, d.segments_total || NEED_SEGMENTS)} đoạn đầu sẵn sàng.`
             : "Đang tải luồng trực tiếp và cắt thành từng phân đoạn",
@@ -1646,7 +1844,7 @@
     el.stop.textContent = job.status === "done" ? "Đã dịch xong" : job.status === "stopped" ? "Đã dừng" : "Đã dừng do lỗi";
   }
 
-  // ---------------- dual-audio buffer prefetch & sample-locked playback (có hot-swap khi đổi giọng) ----------------
+  // ---------------- dual-audio buffer prefetch & sample-locked playback ----------------
   function findAudioSegmentIndex(segs, t) {
     if (!segs || !segs.length) return -1;
     for (let k = 0; k < segs.length; k++) {
@@ -1680,7 +1878,6 @@
         if (!job || job.id !== jobId) return;
         if (isVoice && voiceBufferVersions.get(segIdx) !== version) return;
         map.set(segIdx, buf);
-        // Nếu đang phát đúng đoạn vừa đổi giọng → hot-swap âm thanh ngay lập tức!
         syncDualAudio(isVoice && activeVoiceSeg === segIdx);
       })
       .catch(() => {
@@ -1697,7 +1894,7 @@
   function prefetchAudioStems() {
     if (!job || !job.dual_audio || !Array.isArray(job.segments_audio) || !job.segments_audio.length) return;
     const segs = job.segments_audio;
-    const t = started ? el.video.currentTime : 0;
+    const t = started ? getPlayerTime() : 0;
     const curK = Math.max(0, findAudioSegmentIndex(segs, t));
     const voiceEnabled = job.options && job.options.voice !== "off";
 
@@ -1709,7 +1906,7 @@
           fetchStemBuffer(job.id, "voice", s.i, voiceBuffers, ver);
         }
       }
-      if (usingNativeHls) fetchStemBuffer(job.id, "bg", s.i, bgBuffers, 1);
+      if (usingNativeHls && !isYtMode()) fetchStemBuffer(job.id, "bg", s.i, bgBuffers, 1);
     }
 
     if (curK > 5) {
@@ -1742,29 +1939,29 @@
       stopStemNodes();
       return;
     }
-    const canPlay = !el.video.paused && !el.video.seeking && !el.video.ended && el.video.readyState >= 2;
-    if (!canPlay) {
+    if (!isPlayerPlaying()) {
       stopStemNodes();
       return;
     }
     const segs = job.segments_audio || [];
-    const t = el.video.currentTime;
+    const t = getPlayerTime();
     const k = findAudioSegmentIndex(segs, t);
     if (k < 0) {
       stopStemNodes();
       return;
     }
     const segMeta = segs[k];
-    const rate = el.video.playbackRate || 1;
+    const rate = getPlayerRate();
     const voiceEnabled = job.options && job.options.voice !== "off" && segMeta.voice;
 
     if (!force) {
+      const driftLim = isYtMode() ? 0.18 : 0.09;
       const voiceOk = !voiceEnabled || (
         activeVoiceSeg === segMeta.i &&
         activeVoiceNode &&
-        Math.abs((activeVoiceVideoAnchor + (audioCtx.currentTime - activeVoiceCtxStart) * rate) - t) <= 0.09
+        Math.abs((activeVoiceVideoAnchor + (audioCtx.currentTime - activeVoiceCtxStart) * rate) - t) <= driftLim
       );
-      const bgOk = !usingNativeHls || (activeBgSeg === segMeta.i && activeBgNode);
+      const bgOk = (!usingNativeHls || isYtMode()) || (activeBgSeg === segMeta.i && activeBgNode);
       if (voiceOk && bgOk) return;
     }
 
@@ -1796,7 +1993,7 @@
       }
     }
 
-    if (usingNativeHls) {
+    if (usingNativeHls && !isYtMode()) {
       const bBuf = bgBuffers.get(segMeta.i);
       if (bBuf instanceof AudioBuffer && offset < bBuf.duration - 0.03) {
         el.video.muted = true;
@@ -1820,19 +2017,93 @@
     }
   }
 
-  // ---------------- player ----------------
+  // ---------------- player (HLS video + YouTube HD chính thức) ----------------
   function applyPendingSeekIfReady() {
     if (!job || pendingSeekTime <= 1.2) return;
     const maxSeek = Math.max(0, (job.published_duration || 0) - 0.8);
-    if (maxSeek > 1.5) {
-      const target = Math.min(pendingSeekTime, maxSeek);
-      try { el.video.currentTime = target; } catch { /* ignore */ }
-      if (pendingSeekTime <= maxSeek + 1.0) pendingSeekTime = 0;
+    if (isYtMode() || maxSeek > 1.5) {
+      const target = isYtMode() ? pendingSeekTime : Math.min(pendingSeekTime, maxSeek);
+      seekMedia(target);
+      if (isYtMode() || pendingSeekTime <= maxSeek + 1.0) pendingSeekTime = 0;
     }
+  }
+
+  function startYouTubePlayer() {
+    el.video.hidden = true;
+    el.ytHost.hidden = false;
+    el.ytHost.innerHTML = '<div id="yt-iframe-target"></div>';
+    ensureAudioContext(false);
+    prefetchAudioStems();
+    const jobId = job.id;
+    const vid = job.youtube_id;
+
+    loadYouTubeApi().then((YT) => {
+      if (!job || job.id !== jobId) return;
+      const startSec = pendingSeekTime > 1.2 ? Math.floor(pendingSeekTime) : 0;
+      pendingSeekTime = 0;
+      ytPlayer = new YT.Player("yt-iframe-target", {
+        videoId: vid,
+        width: "100%",
+        height: "100%",
+        playerVars: {
+          autoplay: 1,
+          playsinline: 1,
+          rel: 0,
+          modestbranding: 1,
+          fs: 0,
+          iv_load_policy: 3,
+          cc_load_policy: 0,
+          start: startSec,
+          origin: location.origin,
+        },
+        events: {
+          onReady: (ev) => {
+            if (!job || job.id !== jobId) return;
+            ytReady = true;
+            applyAudioGains();
+            hideStatus();
+            try { ev.target.playVideo(); } catch { /* ignore */ }
+          },
+          onStateChange: (ev) => {
+            if (!job || job.id !== jobId) return;
+            const st = ev.data;
+            if (st === YT.PlayerState.PLAYING) {
+              ytPlaying = true;
+              hideStatus();
+              ensureAudioContext(false);
+              if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+              applyAudioGains();
+              prefetchAudioStems();
+              syncDualAudio(true);
+            } else {
+              ytPlaying = false;
+              stopStemNodes();
+              updateAudioUnlockBanner();
+              if (st === YT.PlayerState.PAUSED || st === YT.PlayerState.ENDED) persistActiveJob(true);
+            }
+          },
+          onError: () => {
+            if (!job || job.id !== jobId) return;
+            setStatus({
+              title: "Video YouTube này không cho phép phát nhúng",
+              detail: "Chủ kênh đã tắt nhúng video. Bạn vẫn có thể xem lời thoại bên cạnh hoặc dán cookies.txt trong Cấu hình & API để tải luồng trực tiếp.",
+              error: true, showCfg: true, showHome: true,
+            });
+          },
+        },
+      });
+    });
   }
 
   function startPlayer() {
     started = true;
+    if (isYtMode()) {
+      startYouTubePlayer();
+      return;
+    }
+
+    el.ytHost.hidden = true;
+    el.video.hidden = false;
     const src = api(job.playlist);
     const isLive = !!(job.info && job.info.is_live);
     const canHlsJs = Boolean(window.Hls && Hls.isSupported());
@@ -1899,7 +2170,7 @@
   el.playBtn.addEventListener("click", () => {
     ensureAudioContext(true);
     applyPendingSeekIfReady();
-    el.video.play().then(() => { hideStatus(); syncDualAudio(true); }).catch(() => {});
+    playMedia().then(() => { hideStatus(); syncDualAudio(true); }).catch(() => {});
   });
   el.resumeJobBtn.addEventListener("click", () => {
     const src = recoveryItem || loadActiveJobSnapshot();
@@ -1938,7 +2209,7 @@
   });
   el.video.addEventListener("waiting", () => {
     stopStemNodes();
-    if (!job || !started) return;
+    if (!job || !started || isYtMode()) return;
     const ahead = job.published_duration - el.video.currentTime;
     if (ahead < 1.5 && ["processing", "resolving"].includes(job.status)) {
       setStatus({ title: "Đang chờ AI hoàn tất đoạn kế tiếp…", detail: "Video sẽ tự phát tiếp ngay khi đoạn tiếp theo ghép xong âm thanh.", progress: null });
@@ -1966,7 +2237,7 @@
     el.statusHomeBtn.hidden = !showHome;
     if (thumb) {
       el.status.classList.add("thumb");
-      el.status.style.backgroundImage = `linear-gradient(hsl(352 24% 4% / .78), hsl(352 24% 4% / .92)), url("${thumb.replace(/"/g, "%22")}")`;
+      el.status.style.backgroundImage = `linear-gradient(hsl(0 0% 4% / .78), hsl(0 0% 2% / .92)), url("${thumb.replace(/"/g, "%22")}")`;
     }
   }
   function hideStatus() { el.status.classList.add("gone"); }
@@ -1976,6 +2247,7 @@
     voiceBuffers.clear();
     voiceBufferVersions.clear();
     bgBuffers.clear();
+    destroyYtPlayer();
     el.audioUnlockBtn.hidden = true;
     if (hls) { hls.destroy(); hls = null; }
     if (usingNativeHls) { el.video.muted = false; usingNativeHls = false; }
@@ -1995,11 +2267,11 @@
     if (job && ["resolving", "processing"].includes(job.status)) fetch(api(`/api/jobs/${job.id}/stop`), { method: "POST" }).catch(() => {});
     job = null; recoveryItem = null; resetPlayer();
     history.replaceState(null, "", location.pathname);
-    document.title = "Dịch Phim Live · Noel & Tết Đinh Mùi 2027";
+    const copy = THEME_COPY[settings.theme] || THEME_COPY.tet2027;
+    document.title = copy.docTitle;
     el.watch.hidden = true; el.hero.hidden = false; el.newBtn.hidden = true;
     renderHistoryUi();
     loadHealth();
-    el.input.focus();
   }
   el.newBtn.addEventListener("click", goHome);
   el.brand.addEventListener("click", (e) => {
@@ -2012,7 +2284,7 @@
     setTimeout(poll, 350);
   });
 
-  // ---------------- toàn màn hình thuần khiết (tắt mọi phần sao nhãng bên lề, chỉ hiện video) ----------------
+  // ---------------- toàn màn hình chuẩn tỷ lệ (không phóng to quá mức, hỗ trợ xoay ngang iPhone) ----------------
   let nativeFsJoined = false;
   let nativeFsEnteredAt = 0;
   const getNativeFsEl = () => document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
@@ -2031,20 +2303,50 @@
     }, ms);
   }
 
+  function syncRotatedDimensions() {
+    const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    el.player.style.setProperty("--fs-rot-w", `${Math.round(vh)}px`);
+    el.player.style.setProperty("--fs-rot-h", `${Math.round(vw)}px`);
+  }
+
+  function setFsRotated(on) {
+    if (on) {
+      syncRotatedDimensions();
+      el.player.classList.add("fs-rotated");
+      el.fsRotateLabel.textContent = "Xoay dọc";
+    } else {
+      el.player.classList.remove("fs-rotated");
+      el.player.style.removeProperty("--fs-rot-w");
+      el.player.style.removeProperty("--fs-rot-h");
+      el.fsRotateLabel.textContent = "Xoay ngang";
+    }
+  }
+
+  el.fsRotateBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setFsRotated(!el.player.classList.contains("fs-rotated"));
+    revealControls(1800);
+  });
+
   function enterPseudoFs() {
     closeDrawer();
+    try { document.activeElement?.blur?.(); } catch { /* ignore */ }
+    window.scrollTo(0, 0);
     el.player.classList.add("pseudo-fs");
+    document.documentElement.classList.add("fs-lock");
     document.body.classList.add("fs-lock");
     updateFsUi();
-    // Hiện nhanh nút "Thu nhỏ" trong 1.4 giây rồi ẩn sạch để chỉ còn mỗi video
-    revealControls(1400);
+    revealControls(1500);
   }
 
   function exitPseudoFs() {
     nativeFsJoined = false;
     nativeFsEnteredAt = 0;
     clearTimeout(ctlTimer);
+    setFsRotated(false);
     el.player.classList.remove("pseudo-fs", "controls-visible");
+    document.documentElement.classList.remove("fs-lock");
     document.body.classList.remove("fs-lock");
     updateFsUi();
   }
@@ -2074,10 +2376,8 @@
       return;
     }
 
-    // Luôn mở rộng toàn màn hình tức thì (tắt toàn bộ topbar, sidebar, lồng đèn, bảng điều khiển bên lề)
     enterPseudoFs();
 
-    // Đồng thời nâng cấp lên toàn màn hình hệ điều hành (ẩn thanh địa chỉ trên Desktop & Android) nếu được hỗ trợ
     const fsEnabled = document.fullscreenEnabled !== false && document.webkitFullscreenEnabled !== false;
     const req = fsEnabled && (el.player.requestFullscreen || el.player.webkitRequestFullscreen || el.player.msRequestFullscreen);
     if (req) {
@@ -2123,6 +2423,8 @@
     el.fsBtn.setAttribute("aria-label", active ? "Thoát toàn màn hình (Esc)" : "Toàn màn hình (F)");
     el.fsBtn.title = active ? "Thoát toàn màn hình (Esc / F)" : "Toàn màn hình (F)";
     el.toolbarFsLabel.textContent = active ? "Thoát toàn màn hình" : "Toàn màn hình";
+    const showRotate = active && isPseudoFs() && window.innerWidth <= 900 && (window.innerHeight > window.innerWidth || el.player.classList.contains("fs-rotated"));
+    el.fsRotateBtn.hidden = !showRotate;
     syncNativeTrackMode();
   }
 
@@ -2191,7 +2493,7 @@
     if (e.code === "Space") {
       e.preventDefault();
       ensureAudioContext(true);
-      if (el.video.paused) el.video.play().catch(() => {}); else el.video.pause();
+      if (isPlayerPlaying()) pauseMedia(); else playMedia().catch(() => {});
     } else if (e.key === "f" || e.key === "F") {
       e.preventDefault(); toggleFs();
     } else if (e.key === "s" || e.key === "S") {
@@ -2200,9 +2502,10 @@
       settings.sub_mode = order[(order.indexOf(settings.sub_mode) + 1) % order.length];
       save(); renderSettings(); lastCueKey = null; rebuildNativeTrack();
     } else if (e.key === "ArrowLeft" && started) {
-      el.video.currentTime = Math.max(0, el.video.currentTime - 5);
+      seekMedia(Math.max(0, getPlayerTime() - 5));
     } else if (e.key === "ArrowRight" && started && job) {
-      el.video.currentTime = Math.min(Math.max(0, job.published_duration - 0.5), el.video.currentTime + 5);
+      const cap = isYtMode() ? (job.info?.duration || job.published_duration || 9999) : Math.max(0, job.published_duration - 0.5);
+      seekMedia(Math.min(cap, getPlayerTime() + 5));
     }
   });
 
@@ -2210,7 +2513,7 @@
   function findCue(t) {
     let lo = 0, hi = cues.length - 1, ans = -1;
     while (lo <= hi) { const m = (lo + hi) >> 1; if (cues[m].start <= t) { ans = m; lo = m + 1; } else hi = m - 1; }
-    return ans >= 0 && t <= cues[ans].end + 0.3 ? ans : -1;
+    return ans >= 0 && t <= cues[ans].end + 0.35 ? ans : -1;
   }
 
   function setLine(p, text) {
@@ -2220,9 +2523,9 @@
 
   let lastBufferUpdate = 0, lastAudioSyncCheck = 0, lastHistoryTick = 0;
   function tick(now) {
-    stepFestiveCanvas();
+    stepFestiveCanvas(now);
     if (job && started) {
-      const t = el.video.currentTime;
+      const t = getPlayerTime();
       const i = findCue(t);
       const key = `${i}|${settings.sub_mode}`;
       if (key !== lastCueKey) {
@@ -2234,7 +2537,7 @@
         el.subs.classList.remove("fade"); void el.subs.offsetWidth; el.subs.classList.add("fade");
         highlight(i);
       }
-      if (now - lastAudioSyncCheck > 220) {
+      if (now - lastAudioSyncCheck > 200) {
         lastAudioSyncCheck = now;
         syncDualAudio(false);
       }
@@ -2243,7 +2546,7 @@
         el.statBuffer.textContent = fmt(Math.max(0, job.published_duration - t));
         prefetchAudioStems();
       }
-      if (now - lastHistoryTick > 3000 && !el.video.paused) {
+      if (now - lastHistoryTick > 3000 && isPlayerPlaying()) {
         lastHistoryTick = now;
         persistActiveJob(true);
       }
@@ -2258,7 +2561,7 @@
     cues.forEach((c, i) => {
       const li = document.createElement("li");
       li.dataset.i = i;
-      if (c.start > published) li.classList.add("locked");
+      if (!isYtMode() && c.start > published) li.classList.add("locked");
       const time = document.createElement("time"); time.textContent = fmt(c.start);
       const body = document.createElement("div");
       const tr = document.createElement("span"); tr.className = "tr"; tr.textContent = c.tr;
@@ -2274,10 +2577,10 @@
     const li = e.target.closest("li[data-i]");
     if (!li || !started) return;
     const c = cues[+li.dataset.i];
-    if (c.start > job.published_duration) return;
+    if (!isYtMode() && c.start > job.published_duration) return;
     ensureAudioContext(true);
-    el.video.currentTime = c.start + 0.01;
-    el.video.play().catch(() => {});
+    seekMedia(c.start + 0.01);
+    playMedia().catch(() => {});
   });
 
   function highlight(i) {
@@ -2328,7 +2631,6 @@
       }
     } catch { /* xử lý dự phòng bên dưới */ }
 
-    // Không tự đưa về trang chủ nếu có thông tin video vừa xem — mở khung khôi phục để bấm "Dịch tiếp" 1 chạm!
     const fallback = (saved && saved.id === targetId) ? saved : findHistoryEntry(targetId, null);
     if (fallback && fallback.url) {
       openRecoveryView(fallback);

@@ -231,6 +231,146 @@ async def _gemini_transcribe_translate(audio_mp3: bytes, duration: float, target
     raise GeminiError(f"Gemini hết hạn mức hoặc tạm bận trên tất cả mô hình: {last}")
 
 
+_NON_SPEECH_RE = (
+    "nhạc không lời", "nhạc nền", "instrumental", "[music]", "(music)",
+    "♪", "không có lời", "no speech", "silence", "im lặng",
+)
+
+
+async def transcribe_translate_youtube_chunk(
+    youtube_url: str,
+    start_s: float,
+    end_s: float,
+    target: str,
+    context: list[dict],
+    title: str | None,
+) -> dict:
+    """Dịch trực tiếp một đoạn video YouTube [start_s, end_s] bằng Google Gemini Native YouTube API
+    (không cần tải luồng googlevideo, hoạt động 100% ổn định trên mọi IP máy chủ đám mây).
+    """
+    import time
+
+    dur = max(1.0, float(end_s) - float(start_s))
+    candidates = _candidate_gemini_models()
+    if not candidates:
+        raise GeminiError("Tất cả mô hình Gemini hiện đã hết hạn mức tạm thời.")
+
+    tgt = LANG_NAMES.get(target, target)
+    ctx = "\n".join(f"- {c['text']} => {c['tr']}" for c in context[-8:]) or "(none)"
+    viet = (
+        "\nFor Vietnamese ('vi'): write fluid, expressive spoken Vietnamese like a seasoned Vietnamese film "
+        "dubbing voice artist (thuyết minh tự nhiên, giàu cảm xúc, uyển chuyển như lời gốc). "
+        "Keep Chinese proper names in Hán-Việt reading."
+        if target == "vi" else ""
+    )
+    prompt = f"""You are a master film dubbing scriptwriter and speech transcriber.
+Listen carefully to EVERY spoken word and sung lyric in this {dur:.1f}-second YouTube segment (covering video timeline {start_s:.1f}s to {end_s:.1f}s{f' of "{title}"' if title else ''}).
+
+Tasks:
+1. Auto-detect the spoken/sung language and output its Vietnamese name (e.g. "Tiếng Trung", "Tiếng Anh", "Tiếng Nhật", "Tiếng Hàn", "Tiếng Việt").
+2. Transcribe EVERY spoken utterance or vocal line in this segment — NEVER output pure instrumental music, silence, or placeholder labels like "Nhạc không lời" or "[Music]". If there is only instrumental music or silence, return an empty "segments" array.
+3. Split into natural clauses of 1.5–5.5 seconds. Timestamps "start" and "end" must be in seconds RELATIVE to the start of this clip (between 0.0 and {dur:.1f}), accurate to 0.1s, non-overlapping, in chronological order.
+4. Translate each line into concise, natural, emotionally faithful {tgt} ready to be voiced aloud.{viet}
+5. Identify apparent speaker gender ("male", "female", or "unknown") and delivery tone ("normal", "calm", "excited", "angry", "sad", "whisper", or "narrator").
+
+Previous dialogue (maintain character pronouns and continuity):
+{ctx}"""
+
+    part = types.Part(
+        file_data=types.FileData(file_uri=youtube_url, mime_type="video/mp4"),
+        video_metadata=types.VideoMetadata(
+            start_offset=f"{int(round(start_s))}s",
+            end_offset=f"{int(round(end_s))}s",
+            fps=0.2,
+        ),
+    )
+    contents = [part, prompt]
+    last = None
+    for model_name in candidates:
+        cfg = dict(
+            response_mime_type="application/json",
+            response_schema=SCHEMA,
+            temperature=0.2,
+        )
+        budget = config.GEMINI_THINKING_BUDGET
+        if budget is not None:
+            cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=budget)
+        elif "2.5-flash" in model_name and "lite" not in model_name:
+            cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+        elif "flash" in model_name and "lite" not in model_name:
+            cfg["thinking_config"] = types.ThinkingConfig(thinking_level="MINIMAL")
+
+        try:
+            resp = await asyncio.wait_for(
+                client().aio.models.generate_content(
+                    model=model_name, contents=contents,
+                    config=types.GenerateContentConfig(**cfg)),
+                timeout=48,
+            )
+            data = json.loads(resp.text or "{}")
+            if isinstance(data, list):
+                data = data[0] if data and isinstance(data[0], dict) else {}
+            raw_segs = data.get("segments") or []
+
+            # Chuẩn hoá mốc thời gian: xử lý mượt cả khi Gemini trả mốc tương đối (0..dur) lẫn mốc tuyệt đối (start_s..end_s)
+            abs_votes = sum(1 for s in raw_segs if float(s.get("start", 0)) >= start_s - 0.8)
+            use_abs = start_s >= 5.0 and len(raw_segs) > 0 and abs_votes >= max(1, len(raw_segs) // 2) and any(
+                float(s.get("end", 0)) > dur + 1.5 for s in raw_segs
+            )
+
+            cleaned = []
+            for s in raw_segs:
+                txt = (s.get("text") or "").strip()
+                tr = (s.get("translation") or "").strip()
+                if not tr or tr.lower() == target.lower() or tr.lower() == LANG_NAMES.get(target, "").lower():
+                    continue
+                low_both = f"{txt} {tr}".lower()
+                if any(tok in low_both for tok in _NON_SPEECH_RE):
+                    continue
+                st = float(s.get("start", 0)) - (start_s if use_abs else 0.0)
+                en = float(s.get("end", st + 2.0)) - (start_s if use_abs else 0.0)
+                if en <= 0.05 or st >= dur - 0.05:
+                    continue
+                st = max(0.0, min(dur - 0.3, st))
+                en = max(st + 0.35, min(dur, en))
+                cleaned.append({
+                    "start": round(st, 2),
+                    "end": round(en, 2),
+                    "text": txt,
+                    "translation": tr,
+                    "gender": s.get("gender") if s.get("gender") in ("male", "female") else "unknown",
+                    "tone": s.get("tone") or "normal",
+                })
+
+            lang_val = data.get("language") or ""
+            lang_label = VI_LANG_LABELS.get(lang_val.lower(), lang_val) if lang_val else ""
+            return {"language": lang_label, "segments": cleaned, "engine": "gemini"}
+        except errors.ClientError as e:
+            last = e
+            now = time.time()
+            err_txt = str(e)
+            if e.code == 400 and ("API_KEY_INVALID" in err_txt or "API key not valid" in err_txt):
+                env_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+                cur_key = config.get_gemini_key()
+                if env_key and cur_key != env_key:
+                    config.save_runtime(gemini_api_key="")
+                    continue
+                raise GeminiError("Khoá Gemini API không hợp lệ. Vui lòng kiểm tra lại khoá trong Cấu hình.") from e
+            if e.code in (400, 404):
+                _model_cooldown[model_name] = now + 86400
+                continue
+            if e.code == 429:
+                cool = 1800 if ("PerDay" in err_txt or "FreeTier" in err_txt or "exceeded your current quota" in err_txt) else 45
+                _model_cooldown[model_name] = now + cool
+                continue
+            raise GeminiError(f"Gemini từ chối yêu cầu ({e.code}): {e.message}") from e
+        except (errors.ServerError, asyncio.TimeoutError, json.JSONDecodeError) as e:
+            last = e
+            _model_cooldown[model_name] = time.time() + 90
+            continue
+    raise GeminiError(f"Gemini không xử lý được video YouTube này trên tất cả mô hình: {last}")
+
+
 def _get_whisper():
     global _whisper_model
     if _whisper_model is None:

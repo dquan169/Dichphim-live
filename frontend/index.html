@@ -1,70 +1,193 @@
 <!DOCTYPE html>
-<html lang="vi" data-theme="festive">
+<html lang="vi" data-theme="tet2027">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dịch Phim Live · Noel &amp; Tết Đinh Mùi 2027 – Phụ đề &amp; Thuyết minh AI trực tiếp</title>
-  <meta name="description" content="Dán link video từ YouTube, Facebook, Bilibili, TikTok… xem ngay với phụ đề song ngữ, tách nhạc nền AI, kết hợp nhiều giọng thuyết minh Việt &amp; Tiếng AI trực tiếp.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>Dịch Phim Live · Giáng Sinh &amp; Tết 2027 – Phụ đề &amp; Thuyết minh AI trực tiếp</title>
+  <meta name="description" content="Dán link video từ YouTube, Facebook, Bilibili, TikTok, Douyin… xem ngay với phụ đề song ngữ, tách nhạc nền AI, chọn giọng Nam, Nữ hoặc Tiếng AI trực tiếp.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
-  <link rel="icon" type="image/png" href="./favicon.png?v=2027g">
-  <link rel="stylesheet" href="./styles.css?v=2027g">
+  <link rel="icon" type="image/png" href="./favicon.png?v=2027h">
+  <link rel="stylesheet" href="./styles.css?v=2027h">
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js" defer></script>
-  <script src="./app.js?v=2027g" defer></script>
+  <script src="./app.js?v=2027h" defer></script>
 </head>
 <body>
-  <!-- Lớp trang trí Giáng Sinh & Tết Đinh Mùi 2027 (tắt hoàn toàn khi xem toàn màn hình) -->
+  <!-- Lớp hiệu ứng tuyết pha lê / hoa mai hoa đào & pháo hoa lung linh (tắt hoàn toàn khi toàn màn hình) -->
+  <div class="aurora-wash" aria-hidden="true"></div>
   <canvas id="festive-canvas" class="festive-canvas" aria-hidden="true"></canvas>
-  <div class="festive-garland" aria-hidden="true">
-    <svg class="garland-wire" viewBox="0 0 1440 58" preserveAspectRatio="none">
-      <path d="M0,6 Q180,44 360,14 T720,16 T1080,14 T1440,8" fill="none" stroke="rgba(245,193,86,.35)" stroke-width="1.6"/>
+
+  <!-- ============ TRANG TRÍ RIÊNG CHO CHỦ ĐỀ GIÁNG SINH 2027 ============ -->
+  <div class="festive-garland decor-noel" aria-hidden="true">
+    <svg class="garland-wire" viewBox="0 0 1440 72" preserveAspectRatio="none">
+      <!-- Dây thông xanh ánh kim & đèn cổ tích lung linh -->
+      <path d="M0,10 Q180,52 360,16 T720,20 T1080,16 T1440,12" fill="none" stroke="rgba(122,231,255,.32)" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M0,10 Q180,52 360,16 T720,20 T1080,16 T1440,12" fill="none" stroke="rgba(46,154,116,.68)" stroke-width="2.4" stroke-dasharray="6 4"/>
       <g class="bulb-group">
-        <circle class="bulb b1" cx="120" cy="24" r="3.6"/>
-        <circle class="bulb b2" cx="240" cy="27" r="3.2"/>
-        <circle class="bulb b3" cx="360" cy="15" r="3.8"/>
-        <circle class="bulb b1" cx="480" cy="26" r="3.3"/>
-        <circle class="bulb b2" cx="600" cy="28" r="3.6"/>
-        <circle class="bulb b3" cx="720" cy="17" r="3.8"/>
-        <circle class="bulb b1" cx="840" cy="26" r="3.2"/>
-        <circle class="bulb b2" cx="960" cy="27" r="3.6"/>
-        <circle class="bulb b3" cx="1080" cy="15" r="3.8"/>
-        <circle class="bulb b1" cx="1200" cy="25" r="3.3"/>
-        <circle class="bulb b2" cx="1320" cy="22" r="3.5"/>
+        <circle class="bulb nb1" cx="90" cy="24" r="4"/>
+        <circle class="bulb nb2" cx="180" cy="34" r="4.4"/>
+        <circle class="bulb nb3" cx="270" cy="29" r="3.6"/>
+        <circle class="bulb nb1" cx="360" cy="17" r="4.5"/>
+        <circle class="bulb nb2" cx="460" cy="32" r="3.8"/>
+        <circle class="bulb nb3" cx="560" cy="35" r="4.2"/>
+        <circle class="bulb nb1" cx="650" cy="26" r="3.6"/>
+        <circle class="bulb nb2" cx="720" cy="21" r="4.6"/>
+        <circle class="bulb nb3" cx="820" cy="33" r="3.8"/>
+        <circle class="bulb nb1" cx="920" cy="35" r="4.3"/>
+        <circle class="bulb nb2" cx="1010" cy="24" r="3.7"/>
+        <circle class="bulb nb3" cx="1080" cy="17" r="4.5"/>
+        <circle class="bulb nb1" cx="1180" cy="31" r="3.9"/>
+        <circle class="bulb nb2" cx="1280" cy="32" r="4.3"/>
+        <circle class="bulb nb3" cx="1370" cy="21" r="3.8"/>
       </g>
     </svg>
-    <div class="lantern lantern-left">
-      <svg viewBox="0 0 48 92" width="34" height="66">
-        <line x1="24" y1="0" x2="24" y2="16" stroke="#f2be4c" stroke-width="2"/>
-        <rect x="16" y="15" width="16" height="5" rx="2" fill="#f2be4c"/>
-        <ellipse cx="24" cy="39" rx="18" ry="20" fill="url(#lanGradL)" stroke="#f5c962" stroke-width="1.4"/>
-        <path d="M24,19 C16,28 16,50 24,59 M24,19 C32,28 32,50 24,59" fill="none" stroke="#f5c962" stroke-width="1" opacity=".65"/>
-        <text x="24" y="43" text-anchor="middle" fill="#fde39d" font-size="11" font-weight="700" font-family="Be Vietnam Pro, sans-serif">TẾT</text>
-        <rect x="17" y="57" width="14" height="4.5" rx="1.8" fill="#f2be4c"/>
-        <path d="M21,62 L19,86 M24,62 L24,90 M27,62 L29,86" stroke="#e44b4b" stroke-width="1.8" stroke-linecap="round"/>
+    <!-- Quả châu pha lê Giáng Sinh trái -->
+    <div class="hanging-ornament ornament-left">
+      <svg viewBox="0 0 64 120" width="46" height="86">
+        <line x1="32" y1="0" x2="32" y2="28" stroke="#f8d568" stroke-width="1.8"/>
+        <rect x="25" y="26" width="14" height="7" rx="2.5" fill="#f8d568"/>
+        <circle cx="32" cy="60" r="24" fill="url(#noelBallL)" stroke="#f8e08e" stroke-width="1.5"/>
+        <!-- Bông tuyết ánh kim trên quả châu -->
+        <g stroke="#fff8df" stroke-width="1.4" stroke-linecap="round" opacity=".88">
+          <path d="M32 45v30M19 52.5l26 15M45 52.5l-26 15"/>
+        </g>
+        <circle cx="24" cy="50" r="5" fill="#fff" opacity=".28"/>
+        <path d="M22 92l10 14 10-14" fill="none" stroke="#7ae7ff" stroke-width="1.4" opacity=".6"/>
+        <circle cx="32" cy="108" r="3.2" fill="#f8d568"/>
         <defs>
-          <radialGradient id="lanGradL" cx="42%" cy="35%" r="65%">
-            <stop offset="0%" stop-color="#e34545"/>
-            <stop offset="70%" stop-color="#a81924"/>
-            <stop offset="100%" stop-color="#6e0e17"/>
+          <radialGradient id="noelBallL" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#ff6b7c"/>
+            <stop offset="55%" stop-color="#c6223c"/>
+            <stop offset="100%" stop-color="#5d0b1b"/>
           </radialGradient>
         </defs>
       </svg>
     </div>
-    <div class="lantern lantern-right">
-      <svg viewBox="0 0 48 92" width="34" height="66">
-        <line x1="24" y1="0" x2="24" y2="16" stroke="#f2be4c" stroke-width="2"/>
-        <rect x="16" y="15" width="16" height="5" rx="2" fill="#f2be4c"/>
-        <ellipse cx="24" cy="39" rx="18" ry="20" fill="url(#lanGradR)" stroke="#f5c962" stroke-width="1.4"/>
-        <path d="M24,19 C16,28 16,50 24,59 M24,19 C32,28 32,50 24,59" fill="none" stroke="#f5c962" stroke-width="1" opacity=".65"/>
-        <text x="24" y="43" text-anchor="middle" fill="#fde39d" font-size="10.5" font-weight="700" font-family="Be Vietnam Pro, sans-serif">2027</text>
-        <rect x="17" y="57" width="14" height="4.5" rx="1.8" fill="#f2be4c"/>
-        <path d="M21,62 L19,86 M24,62 L24,90 M27,62 L29,86" stroke="#e44b4b" stroke-width="1.8" stroke-linecap="round"/>
+    <!-- Quả châu sao băng Giáng Sinh phải -->
+    <div class="hanging-ornament ornament-right">
+      <svg viewBox="0 0 64 120" width="46" height="86">
+        <line x1="32" y1="0" x2="32" y2="28" stroke="#f8d568" stroke-width="1.8"/>
+        <rect x="25" y="26" width="14" height="7" rx="2.5" fill="#f8d568"/>
+        <circle cx="32" cy="60" r="24" fill="url(#noelBallR)" stroke="#9beeff" stroke-width="1.5"/>
+        <text x="32" y="64" text-anchor="middle" fill="#fff6d4" font-size="11.5" font-weight="800" font-family="Be Vietnam Pro, sans-serif">2027</text>
+        <circle cx="23" cy="49" r="5.2" fill="#fff" opacity=".28"/>
+        <path d="M22 92l10 14 10-14" fill="none" stroke="#f8d568" stroke-width="1.4" opacity=".65"/>
+        <circle cx="32" cy="108" r="3.2" fill="#7ae7ff"/>
+        <defs>
+          <radialGradient id="noelBallR" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#4ad8ff"/>
+            <stop offset="55%" stop-color="#176496"/>
+            <stop offset="100%" stop-color="#092746"/>
+          </radialGradient>
+        </defs>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ============ TRANG TRÍ RIÊNG CHO CHỦ ĐỀ TẾT 2027 ============ -->
+  <div class="festive-garland decor-tet" aria-hidden="true">
+    <svg class="garland-wire" viewBox="0 0 1440 72" preserveAspectRatio="none">
+      <!-- Dải lụa vàng kim & đèn lồng nhỏ rực rỡ -->
+      <path d="M0,8 Q180,48 360,14 T720,18 T1080,14 T1440,10" fill="none" stroke="rgba(255,209,82,.48)" stroke-width="2.2"/>
+      <path d="M0,13 Q180,54 360,20 T720,24 T1080,20 T1440,15" fill="none" stroke="rgba(235,59,59,.38)" stroke-width="1.4"/>
+      <g class="bulb-group">
+        <circle class="bulb tb1" cx="110" cy="24" r="4.2"/>
+        <circle class="bulb tb2" cx="220" cy="31" r="4"/>
+        <circle class="bulb tb3" cx="360" cy="16" r="4.6"/>
+        <circle class="bulb tb1" cx="480" cy="30" r="4"/>
+        <circle class="bulb tb2" cx="600" cy="32" r="4.4"/>
+        <circle class="bulb tb3" cx="720" cy="19" r="4.8"/>
+        <circle class="bulb tb1" cx="840" cy="30" r="4"/>
+        <circle class="bulb tb2" cx="960" cy="32" r="4.3"/>
+        <circle class="bulb tb3" cx="1080" cy="16" r="4.6"/>
+        <circle class="bulb tb1" cx="1210" cy="29" r="4.1"/>
+        <circle class="bulb tb2" cx="1330" cy="25" r="4.2"/>
+      </g>
+    </svg>
+    <!-- Cành Hoa Mai Vàng góc trái + Đèn lồng đỏ cung đình -->
+    <div class="tet-branch branch-left">
+      <svg viewBox="0 0 170 96" width="150" height="84">
+        <path d="M-4,12 Q48,18 92,42 Q122,56 154,50" fill="none" stroke="#7d4a26" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M46,24 Q74,8 106,12" fill="none" stroke="#7d4a26" stroke-width="2" stroke-linecap="round"/>
+        <!-- Bông hoa mai vàng 5 cánh -->
+        <g transform="translate(52 24)">
+          <circle cx="0" cy="-6" r="4.6" fill="#ffd24c"/><circle cx="5.7" cy="-1.9" r="4.6" fill="#ffd24c"/>
+          <circle cx="3.5" cy="4.9" r="4.6" fill="#ffd24c"/><circle cx="-3.5" cy="4.9" r="4.6" fill="#ffd24c"/>
+          <circle cx="-5.7" cy="-1.9" r="4.6" fill="#ffd24c"/><circle cx="0" cy="0" r="2.8" fill="#d92b3a"/>
+        </g>
+        <g transform="translate(106 14) scale(.85)">
+          <circle cx="0" cy="-6" r="4.6" fill="#ffe17a"/><circle cx="5.7" cy="-1.9" r="4.6" fill="#ffe17a"/>
+          <circle cx="3.5" cy="4.9" r="4.6" fill="#ffe17a"/><circle cx="-3.5" cy="4.9" r="4.6" fill="#ffe17a"/>
+          <circle cx="-5.7" cy="-1.9" r="4.6" fill="#ffe17a"/><circle cx="0" cy="0" r="2.6" fill="#d92b3a"/>
+        </g>
+        <g transform="translate(132 50) scale(.92)">
+          <circle cx="0" cy="-6" r="4.6" fill="#ffd24c"/><circle cx="5.7" cy="-1.9" r="4.6" fill="#ffd24c"/>
+          <circle cx="3.5" cy="4.9" r="4.6" fill="#ffd24c"/><circle cx="-3.5" cy="4.9" r="4.6" fill="#ffd24c"/>
+          <circle cx="-5.7" cy="-1.9" r="4.6" fill="#ffd24c"/><circle cx="0" cy="0" r="2.6" fill="#d92b3a"/>
+        </g>
+        <circle cx="88" cy="41" r="3.4" fill="#ff9eb5"/>
+        <circle cx="152" cy="49" r="3.2" fill="#ffe17a"/>
+      </svg>
+    </div>
+    <div class="tet-branch branch-right">
+      <svg viewBox="0 0 170 96" width="150" height="84">
+        <path d="M174,12 Q122,18 78,42 Q48,56 16,50" fill="none" stroke="#7d4a26" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M124,24 Q96,8 64,12" fill="none" stroke="#7d4a26" stroke-width="2" stroke-linecap="round"/>
+        <!-- Bông hoa đào hồng 5 cánh -->
+        <g transform="translate(118 24)">
+          <circle cx="0" cy="-6" r="4.6" fill="#ff9bb5"/><circle cx="5.7" cy="-1.9" r="4.6" fill="#ff9bb5"/>
+          <circle cx="3.5" cy="4.9" r="4.6" fill="#ff9bb5"/><circle cx="-3.5" cy="4.9" r="4.6" fill="#ff9bb5"/>
+          <circle cx="-5.7" cy="-1.9" r="4.6" fill="#ff9bb5"/><circle cx="0" cy="0" r="2.8" fill="#ffd24c"/>
+        </g>
+        <g transform="translate(64 14) scale(.85)">
+          <circle cx="0" cy="-6" r="4.6" fill="#ffb3c6"/><circle cx="5.7" cy="-1.9" r="4.6" fill="#ffb3c6"/>
+          <circle cx="3.5" cy="4.9" r="4.6" fill="#ffb3c6"/><circle cx="-3.5" cy="4.9" r="4.6" fill="#ffb3c6"/>
+          <circle cx="-5.7" cy="-1.9" r="4.6" fill="#ffb3c6"/><circle cx="0" cy="0" r="2.6" fill="#ffd24c"/>
+        </g>
+        <g transform="translate(38 50) scale(.92)">
+          <circle cx="0" cy="-6" r="4.6" fill="#ff9bb5"/><circle cx="5.7" cy="-1.9" r="4.6" fill="#ff9bb5"/>
+          <circle cx="3.5" cy="4.9" r="4.6" fill="#ff9bb5"/><circle cx="-3.5" cy="4.9" r="4.6" fill="#ff9bb5"/>
+          <circle cx="-5.7" cy="-1.9" r="4.6" fill="#ff9bb5"/><circle cx="0" cy="0" r="2.6" fill="#ffd24c"/>
+        </g>
+        <circle cx="82" cy="41" r="3.4" fill="#ffd24c"/>
+        <circle cx="18" cy="49" r="3.2" fill="#ffb3c6"/>
+      </svg>
+    </div>
+    <div class="hanging-ornament ornament-left">
+      <svg viewBox="0 0 56 108" width="42" height="80">
+        <line x1="28" y1="0" x2="28" y2="18" stroke="#ffd24c" stroke-width="2"/>
+        <rect x="18" y="16" width="20" height="6" rx="2.5" fill="#ffd24c"/>
+        <ellipse cx="28" cy="45" rx="21" ry="23" fill="url(#lanGradL)" stroke="#ffdf7a" stroke-width="1.6"/>
+        <path d="M28,22 C18,32 18,58 28,68 M28,22 C38,32 38,58 28,68" fill="none" stroke="#ffdf7a" stroke-width="1.1" opacity=".7"/>
+        <text x="28" y="49" text-anchor="middle" fill="#fff0b8" font-size="12" font-weight="800" font-family="Be Vietnam Pro, sans-serif">TẾT</text>
+        <rect x="19" y="66" width="18" height="5.5" rx="2" fill="#ffd24c"/>
+        <circle cx="28" cy="76" r="3.2" fill="#ffd24c"/>
+        <path d="M24,78 L21,102 M28,79 L28,106 M32,78 L35,102" stroke="#ff5252" stroke-width="2" stroke-linecap="round"/>
+        <defs>
+          <radialGradient id="lanGradL" cx="42%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#ff5b4d"/>
+            <stop offset="65%" stop-color="#c41926"/>
+            <stop offset="100%" stop-color="#760b16"/>
+          </radialGradient>
+        </defs>
+      </svg>
+    </div>
+    <div class="hanging-ornament ornament-right">
+      <svg viewBox="0 0 56 108" width="42" height="80">
+        <line x1="28" y1="0" x2="28" y2="18" stroke="#ffd24c" stroke-width="2"/>
+        <rect x="18" y="16" width="20" height="6" rx="2.5" fill="#ffd24c"/>
+        <ellipse cx="28" cy="45" rx="21" ry="23" fill="url(#lanGradR)" stroke="#ffdf7a" stroke-width="1.6"/>
+        <path d="M28,22 C18,32 18,58 28,68 M28,22 C38,32 38,58 28,68" fill="none" stroke="#ffdf7a" stroke-width="1.1" opacity=".7"/>
+        <text x="28" y="49" text-anchor="middle" fill="#fff0b8" font-size="11.5" font-weight="800" font-family="Be Vietnam Pro, sans-serif">2027</text>
+        <rect x="19" y="66" width="18" height="5.5" rx="2" fill="#ffd24c"/>
+        <circle cx="28" cy="76" r="3.2" fill="#ffd24c"/>
+        <path d="M24,78 L21,102 M28,79 L28,106 M32,78 L35,102" stroke="#ff5252" stroke-width="2" stroke-linecap="round"/>
         <defs>
           <radialGradient id="lanGradR" cx="42%" cy="35%" r="65%">
-            <stop offset="0%" stop-color="#e34545"/>
-            <stop offset="70%" stop-color="#a81924"/>
-            <stop offset="100%" stop-color="#6e0e17"/>
+            <stop offset="0%" stop-color="#ff5b4d"/>
+            <stop offset="65%" stop-color="#c41926"/>
+            <stop offset="100%" stop-color="#760b16"/>
           </radialGradient>
         </defs>
       </svg>
@@ -73,20 +196,19 @@
 
   <header class="topbar">
     <a href="./" class="brand" id="brand-link" aria-label="Dịch Phim Live – trang chủ">
-      <img class="brand-mark brand-logo" src="./logo.png?v=2027g" alt="Logo Đình Quân" width="40" height="40">
+      <img class="brand-mark brand-logo" src="./logo.png?v=2027h" alt="Logo Đình Quân" width="40" height="40">
       <span class="brand-text">
         <span>Dịch Phim <em>Live</em></span>
-        <small class="season-mark">Giáng Sinh &amp; Xuân Đinh Mùi 2027</small>
+        <small class="season-mark" id="brand-season-mark">Xuân Đinh Mùi 2027</small>
       </span>
     </a>
     <div class="topbar-right">
       <div class="sys" id="sys-status" aria-live="polite"></div>
-      <div class="theme-switch" role="group" aria-label="Chủ đề lễ hội">
-        <button type="button" class="theme-chip" id="theme-festive" data-theme-val="festive" title="Chủ đề Giáng Sinh &amp; Tết 2027">Noel · Tết 27</button>
-        <button type="button" class="theme-chip" id="theme-tet" data-theme-val="tet" title="Chủ đề Tết Đinh Mùi 2027">Tết 2027</button>
-        <button type="button" class="theme-chip" id="theme-noel" data-theme-val="noel" title="Chủ đề Giáng Sinh">Giáng Sinh</button>
+      <div class="theme-switch" role="group" aria-label="Chọn giao diện Giáng Sinh 2027 hoặc Tết 2027">
+        <button type="button" class="theme-chip" id="theme-noel2027" data-theme-val="noel2027" title="Chủ đề Giáng Sinh 2027 lung linh tuyết rơi">❄ Giáng Sinh 2027</button>
+        <button type="button" class="theme-chip" id="theme-tet2027" data-theme-val="tet2027" title="Chủ đề Tết Đinh Mùi 2027 hoa mai pháo hoa">✦ Tết 2027</button>
       </div>
-      <button class="btn btn-ghost btn-icon-label" id="fx-toggle-btn" type="button" aria-pressed="true" title="Bật hoặc tắt hiệu ứng tuyết rơi &amp; hoa mai">
+      <button class="btn btn-ghost btn-icon-label" id="fx-toggle-btn" type="button" aria-pressed="true" title="Bật hoặc tắt hiệu ứng tuyết rơi / hoa mai">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5L4.9 17.5M12 5l2-2m-2 2-2-2m2 16 2 2m-2-2-2 2" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
         <span id="fx-toggle-label">Hiệu ứng</span>
       </button>
@@ -108,29 +230,53 @@
   <main>
     <!-- ============ TRANG NHẬP LINK ============ -->
     <section class="hero" id="hero">
-      <div class="festive-ornament" aria-hidden="true">
-        <svg viewBox="0 0 260 28" width="220" height="24">
-          <path d="M12,14 L104,14 M156,14 L248,14" stroke="rgba(245,193,86,.35)" stroke-width="1" stroke-linecap="round"/>
-          <g transform="translate(130 14)">
-            <circle cx="0" cy="-6" r="3.4" fill="#f5bd42"/>
-            <circle cx="5.7" cy="-1.9" r="3.4" fill="#f5bd42"/>
-            <circle cx="3.5" cy="4.9" r="3.4" fill="#f5bd42"/>
-            <circle cx="-3.5" cy="4.9" r="3.4" fill="#f5bd42"/>
-            <circle cx="-5.7" cy="-1.9" r="3.4" fill="#f5bd42"/>
-            <circle cx="0" cy="0" r="2.2" fill="#c92a36"/>
-          </g>
-          <path d="M96,14 l-8,-5 m8,5 l-8,5 M164,14 l8,-5 m-8,5 l8,5" stroke="#48a878" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
+      <!-- Huy hiệu trang trí lung linh thay đổi toàn diện theo chủ đề Giáng Sinh 2027 / Tết 2027 -->
+      <div class="season-banner">
+        <div class="festive-ornament ornament-noel" aria-hidden="true">
+          <svg viewBox="0 0 280 34" width="240" height="30">
+            <path d="M10,17 L106,17 M174,17 L270,17" stroke="rgba(122,231,255,.45)" stroke-width="1.2" stroke-linecap="round"/>
+            <path d="M98,17 l-11,-7 m11,7 l-11,7 M182,17 l11,-7 m-11,7 l11,7" stroke="#4ed29f" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="102" cy="17" r="2.6" fill="#e63956"/>
+            <circle cx="178" cy="17" r="2.6" fill="#e63956"/>
+            <g transform="translate(140 17)">
+              <polygon points="0,-13 3.2,-3.8 13,0 3.2,3.8 0,13 -3.2,3.8 -13,0 -3.2,-3.8" fill="#f8d568"/>
+              <circle cx="0" cy="0" r="3" fill="#fff8e0"/>
+            </g>
+          </svg>
+        </div>
+        <div class="festive-ornament ornament-tet" aria-hidden="true">
+          <svg viewBox="0 0 280 34" width="240" height="30">
+            <path d="M10,17 L106,17 M174,17 L270,17" stroke="rgba(255,210,76,.52)" stroke-width="1.2" stroke-linecap="round"/>
+            <circle cx="96" cy="17" r="3" fill="#ff8fab"/>
+            <circle cx="184" cy="17" r="3" fill="#ff8fab"/>
+            <g transform="translate(140 17)">
+              <circle cx="0" cy="-7" r="4.3" fill="#ffd24c"/>
+              <circle cx="6.7" cy="-2.2" r="4.3" fill="#ffd24c"/>
+              <circle cx="4.1" cy="5.7" r="4.3" fill="#ffd24c"/>
+              <circle cx="-4.1" cy="5.7" r="4.3" fill="#ffd24c"/>
+              <circle cx="-6.7" cy="-2.2" r="4.3" fill="#ffd24c"/>
+              <circle cx="0" cy="0" r="2.8" fill="#d92b3a"/>
+            </g>
+          </svg>
+        </div>
+        <div class="season-pill-row">
+          <span class="season-pill" id="season-badge">✦ Chúc Mừng Xuân Đinh Mùi 2027 ✦</span>
+          <div class="mobile-theme-switch" role="group" aria-label="Đổi chủ đề trên di động">
+            <button type="button" class="theme-chip" data-theme-val="noel2027">❄ Giáng Sinh 2027</button>
+            <button type="button" class="theme-chip" data-theme-val="tet2027">✦ Tết 2027</button>
+          </div>
+        </div>
       </div>
+
       <h1>Dán link phim.<br>Thưởng thức ngay bằng tiếng Việt.</h1>
-      <p class="lead">Rạp phim AI mùa Giáng Sinh &amp; Tết 2027 — nhận diện trọn vẹn mọi lời thoại, tách nhạc nền Demucs, tự do chọn giọng Nam, Nữ hoặc Tiếng AI ngay khi đang xem.</p>
+      <p class="lead" id="hero-lead">Rạp phim AI mùa Xuân Đinh Mùi 2027 — xem mượt mọi nền tảng YouTube, Facebook, Bilibili, TikTok, Douyin với phụ đề song ngữ, giọng Nam, Nữ hoặc Tiếng AI trực tiếp.</p>
 
       <div class="notice" id="config-notice" hidden></div>
 
       <form class="url-bar" id="url-form" autocomplete="off">
         <svg class="url-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <input id="url-input" type="text" required inputmode="url" spellcheck="false"
-               placeholder="Dán link hoặc nội dung chia sẻ từ YouTube, Facebook, Bilibili, TikTok…"
+               placeholder="Dán link hoặc nội dung chia sẻ từ YouTube, Facebook, Bilibili, TikTok, Douyin…"
                aria-label="Link video">
         <button class="btn btn-primary" id="submit-btn" type="submit">
           <span class="btn-label">Dịch ngay</span>
@@ -280,7 +426,7 @@
       </div>
 
       <ol class="steps" aria-label="Cách hoạt động">
-        <li><b>01</b><span>Bắt luồng video đa nền tảng (YouTube, Facebook, Bilibili, TikTok…)</span></li>
+        <li><b>01</b><span>Bắt luồng đa nền tảng: YouTube, Facebook, Bilibili, TikTok &amp; Douyin</span></li>
         <li><b>02</b><span>AI nghe trọn 100% lời thoại, bắt cảm xúc và dịch uyển chuyển</span></li>
         <li><b>03</b><span>Demucs tách giọng gốc, giữ trọn nhạc nền và hiệu ứng rạp phim</span></li>
         <li><b>04</b><span>Đổi giọng Nam, Nữ hoặc Tiếng AI trực tiếp ngay trong lúc đang xem</span></li>
@@ -292,6 +438,7 @@
       <div class="stage">
         <div class="player" id="player-wrap">
           <video id="video" playsinline crossorigin="anonymous" controls disablePictureInPicture></video>
+          <div class="yt-host" id="yt-player-host" hidden></div>
           <div class="subs" id="sub-overlay" aria-live="off">
             <p class="sub-orig" id="sub-orig"></p>
             <p class="sub-tr" id="sub-tr"></p>
@@ -314,6 +461,10 @@
             <span>Chạm để bật tiếng thuyết minh</span>
           </button>
           <div class="player-tools" id="player-tools">
+            <button class="overlay-btn" id="fs-rotate-btn" type="button" aria-label="Xoay ngang màn hình" title="Xoay ngang video (dành cho điện thoại)" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-3M4 14h8a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span id="fs-rotate-label">Xoay ngang</span>
+            </button>
             <button class="overlay-btn" id="fs-mixer-btn" type="button" aria-label="Tuỳ chỉnh âm lượng" aria-expanded="false" title="Tuỳ chỉnh âm lượng thuyết minh &amp; gốc">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l5-4v16l-5-4H4V8Zm12.5.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span>Âm lượng</span>
@@ -561,7 +712,7 @@
       <!-- Panel 3: Thông tin tác giả trang web -->
       <section class="dpanel" id="dpanel-author" role="tabpanel" aria-labelledby="dtab-author" hidden>
         <div class="author-card">
-          <div class="author-crest"><img src="./logo.png?v=2027g" alt="Logo Nguyễn Đình Quân"></div>
+          <div class="author-crest"><img src="./logo.png?v=2027h" alt="Logo Nguyễn Đình Quân"></div>
           <span class="author-kicker">Tác giả trang web</span>
           <h3 class="author-name">Nguyễn Đình Quân</h3>
           <p class="author-bio">Người xây dựng &amp; phát triển <b>Dịch Phim Live</b> — nền tảng dịch phụ đề song ngữ, tách nhạc nền và thuyết minh AI thời gian thực phiên bản Giáng Sinh &amp; Xuân Đinh Mùi 2027.</p>
@@ -572,11 +723,10 @@
         </div>
 
         <div class="drawer-quick-block">
-          <span class="field-label">Chủ đề &amp; Cấu hình nhanh</span>
+          <span class="field-label">Chọn diện mạo lễ hội 2027</span>
           <div class="drawer-theme-row">
-            <button type="button" class="theme-chip" data-theme-val="festive">Noel · Tết 27</button>
-            <button type="button" class="theme-chip" data-theme-val="tet">Tết 2027</button>
-            <button type="button" class="theme-chip" data-theme-val="noel">Giáng Sinh</button>
+            <button type="button" class="theme-chip" data-theme-val="noel2027">❄ Giáng Sinh 2027</button>
+            <button type="button" class="theme-chip" data-theme-val="tet2027">✦ Tết 2027</button>
           </div>
           <button type="button" class="btn btn-ghost btn-block" id="drawer-open-config-btn">Mở Cấu hình Gemini AI &amp; Máy chủ 24/7</button>
         </div>
@@ -638,7 +788,7 @@
             <button type="button" class="btn btn-ghost btn-sm" id="clear-cookies-btn">Xoá cookies</button>
           </div>
           <textarea class="text-area" id="cfg-cookies-text" rows="4" spellcheck="false"
-                    placeholder="# Netscape HTTP Cookie File&#10;# Cần thiết khi YouTube, Facebook hoặc Bilibili yêu cầu đăng nhập / xác minh bot…"></textarea>
+                    placeholder="# Netscape HTTP Cookie File&#10;# Tuỳ chọn nâng cao nếu cần xem video riêng tư yêu cầu đăng nhập…"></textarea>
         </div>
       </div>
 
@@ -653,7 +803,7 @@
   </dialog>
 
   <footer class="foot">
-    Chúc Mừng Giáng Sinh &amp; Chào Xuân Đinh Mùi 2027 · Dịch Phim Live AI bởi <b>Nguyễn Đình Quân</b> · <a class="foot-link" href="https://facebook.com/dquan169" target="_blank" rel="noopener noreferrer">Facebook.com/dquan169</a>
+    <span id="foot-greeting">Chúc Mừng Năm Mới · Xuân Đinh Mùi 2027</span> · Dịch Phim Live AI bởi <b>Nguyễn Đình Quân</b> · <a class="foot-link" href="https://facebook.com/dquan169" target="_blank" rel="noopener noreferrer">Facebook.com/dquan169</a>
   </footer>
 </body>
 </html>

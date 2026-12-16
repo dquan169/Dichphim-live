@@ -72,6 +72,8 @@ class Job:
         self.error = self.warning = None
         self.language = None
         self.active_engine = "gemini" if (self.opts.engine == "gemini" or (self.opts.engine == "auto" and config.get_gemini_key())) else "whisper"
+        self.player_mode = "hls"  # "hls" | "youtube" (Gemini Native YouTube + trình phát YouTube HD chính thức)
+        self.youtube_id: str | None = None
         self.cues: list[dict] = []
         self.segments: list[dict] = []
         self.ready: set[int] = set()
@@ -109,6 +111,8 @@ class Job:
                 "info": self.info,
                 "language": self.language,
                 "active_engine": self.active_engine,
+                "player_mode": self.player_mode,
+                "youtube_id": self.youtube_id,
                 "use_demucs": self.use_demucs,
                 "published": self.published,
                 "created": self.created,
@@ -149,6 +153,8 @@ class Job:
             job.info = d.get("info") or {}
             job.language = d.get("language")
             job.active_engine = d.get("active_engine") or "gemini"
+            job.player_mode = d.get("player_mode") or "hls"
+            job.youtube_id = d.get("youtube_id") or job.info.get("youtube_id")
             job.use_demucs = bool(d.get("use_demucs", False))
             job.published = int(d.get("published") or 0)
             job.created = float(d.get("created") or time.time())
@@ -163,7 +169,7 @@ class Job:
             job.message = "Hoàn tất" if job.status == "done" else ("Lỗi" if job.status == "error" else "Đã lưu trên máy chủ")
             job.error = d.get("error")
             job.warning = d.get("warning")
-            if job.published > 0 and (job.out_dir / "index.m3u8").exists():
+            if job.player_mode == "hls" and job.published > 0 and (job.out_dir / "index.m3u8").exists():
                 job.write_playlist(final=True)
             return job
         except Exception as e:
@@ -278,6 +284,123 @@ class Job:
         await drain_yt
         return rc, "".join(yt_err_chunks)[-1200:]
 
+    async def _run_youtube_native(self, vid: str, info: dict) -> None:
+        """Chế độ YouTube AI trực tiếp: dịch từng đoạn 24–30s bằng Gemini Native YouTube API
+        + lồng tiếng Edge TTS/Tiếng AI đồng bộ với trình phát YouTube HD chính thức (không lỗi 403, không cần cookies).
+        """
+        self.player_mode = "youtube"
+        self.youtube_id = vid
+        self.use_demucs = False
+        self.active_engine = "gemini"
+        self.message = "Đang dịch trực tiếp YouTube bằng Gemini AI…"
+        self.log("Chuyển sang chế độ YouTube AI trực tiếp (Gemini Native + trình phát YouTube HD)")
+
+        watch_url = f"https://www.youtube.com/watch?v={vid}"
+        raw_dur = float(info.get("duration") or 0)
+        total = min(raw_dur if raw_dur > 0 else 300.0, float(config.MAX_DURATION))
+        chunk = float(min(30, max(20, self.opts.chunk_seconds * 2)))
+
+        self.segments = []
+        self.ready = set()
+        self.published = 0
+        self.t_first = time.time()
+
+        cur = 0.0
+        idx = 0
+        while cur < total - 0.5:
+            dur = min(chunk, total - cur)
+            self.segments.append({
+                "index": idx,
+                "start": round(cur, 2),
+                "duration": round(dur, 2),
+                "status": "queued",
+                "file": f"yt_{idx:05d}",
+                "v_start": round(cur, 2),
+                "has_voice": False,
+                "voice_ver": self.voice_generation,
+                "lines": [],
+            })
+            cur += dur
+            idx += 1
+        self.save_snapshot()
+
+        async def _proc_yt_seg(seg: dict) -> None:
+            async with self.sem:
+                if self.stopped:
+                    return
+                i = seg["index"]
+                base = float(seg["start"])
+                dur = float(seg["duration"])
+                seg["status"] = "processing"
+                t0 = time.time()
+                try:
+                    res = await translator.transcribe_translate_youtube_chunk(
+                        watch_url,
+                        base,
+                        base + dur,
+                        self.opts.target_lang,
+                        list(self.context),
+                        self.info.get("title"),
+                    )
+                    if res.get("language"):
+                        self.language = res["language"]
+
+                    lines = []
+                    for s in sorted(res.get("segments") or [], key=lambda x: float(x.get("start", 0))):
+                        tr = (s.get("translation") or "").strip()
+                        if not tr:
+                            continue
+                        st = min(max(0.0, float(s.get("start", 0))), dur)
+                        en = min(max(st + 0.3, float(s.get("end", st + 1.5))), dur)
+                        txt = (s.get("text") or "").strip()
+                        g = s.get("gender") if s.get("gender") in ("male", "female") else "unknown"
+                        tone = s.get("tone") if s.get("tone") in tts.TONE_PROSODY else "normal"
+                        lines.append({
+                            "start": st, "end": en, "text": txt, "tr": tr,
+                            "gender": g, "tone": tone, "f0": 0.0, "rms": 0.06,
+                        })
+
+                    seg["lines"] = lines
+                    for ln in lines:
+                        self.cues.append({
+                            "start": round(base + ln["start"], 2),
+                            "end": round(base + ln["end"], 2),
+                            "text": ln["text"],
+                            "tr": ln["tr"],
+                            "gender": ln["gender"],
+                            "tone": ln["tone"],
+                        })
+                        self.context.append(ln)
+
+                    opts_snap = JobOptions(**asdict(self.opts))
+                    gen = self.voice_generation
+                    n_samples = max(1, int(round(dur * SR)))
+                    voice_pcm, _, has_voice = await self._render_voice_track(lines, dur, n_samples, opts_snap)
+                    if has_voice:
+                        await media.encode_mp3(
+                            voice_pcm, self.out_dir / f"voice_{i:05d}.mp3", mono=True, bitrate="64k"
+                        )
+                    seg["has_voice"] = has_voice
+                    seg["voice_ver"] = gen
+                    seg["status"] = "done"
+                    self.log(f"Đoạn {i + 1} (YouTube AI): {len(lines)} câu · {time.time() - t0:.1f}s")
+                except Exception as e:
+                    log.warning("[%s] YouTube AI đoạn %d lỗi: %s", self.id, i + 1, e)
+                    seg["status"] = "failed"
+                    seg["has_voice"] = False
+                    self.warning = str(e)[:180]
+                    self.log(f"Đoạn {i + 1}: tạm bỏ qua ({str(e)[:120]})")
+                seg["took"] = round(time.time() - t0, 2)
+                self.processed_seconds += dur
+                self.ready.add(i)
+                self._publish()
+
+        tasks = [asyncio.create_task(_proc_yt_seg(seg)) for seg in self.segments]
+        for t in tasks:
+            self.tasks.add(t)
+            t.add_done_callback(self.tasks.discard)
+        await asyncio.gather(*tasks, return_exceptions=True)
+
     # ---------- vòng đời ----------
     async def run(self) -> None:
         try:
@@ -292,30 +415,45 @@ class Job:
             if self.opts.audio_mode == "separate" and self.opts.voice != "off" and not self.use_demucs:
                 self.log("Demucs không khả dụng → chuyển sang chế độ giảm nhỏ tiếng gốc")
 
-            rc = await self._run_direct_segmenter(info)
-            direct_err = self.ffmpeg_err
-            yt_err = ""
+            yt_id = info.get("youtube_id")
+            if yt_id and not info.get("streams") and config.get_gemini_key() and not info.get("is_live"):
+                await self._run_youtube_native(yt_id, info)
+            else:
+                rc = await self._run_direct_segmenter(info)
+                direct_err = self.ffmpeg_err
+                yt_err = ""
 
-            # Nếu nguồn trả 403/lỗi mở luồng trực tiếp (thường gặp ở YouTube/Facebook/TikTok) → tự động chuyển luồng qua yt-dlp pipe
-            if rc != 0 and not self.segments and not self.stopped:
-                self.log("Luồng trực tiếp bị CDN hạn chế → tự động chuyển sang chế độ truyền trực tiếp yt-dlp…")
-                source_url = info.get("resolved_url") or info.get("webpage_url") or self.url
-                rc, yt_err = await self._run_pipe_segmenter(source_url, bool(info.get("is_live")))
+                # Với YouTube công khai bị 403 trên IP đám mây: chuyển ngay sang Gemini Native YouTube (không cần cookies!)
+                if rc != 0 and not self.segments and not self.stopped and yt_id and config.get_gemini_key() and not info.get("is_live") and not config.get_cookies_path():
+                    await self._run_youtube_native(yt_id, info)
+                    rc = 0
 
-            if rc != 0 and not self.segments and not self.stopped:
-                combined = f"{direct_err}\n{yt_err}\n{self.ffmpeg_err}"
-                low = combined.lower()
-                if any(k in low for k in ("403", "forbidden", "sign in", "not a bot", "cookies", "po token", "login")):
-                    ext = info.get("extractor") or "Nền tảng"
-                    raise RuntimeError(
-                        f"{ext} từ chối tải luồng từ IP máy chủ đám mây (HTTP 403 / yêu cầu xác thực). "
-                        "Hãy mở mục «Cấu hình & API» để dán cookies.txt từ trình duyệt (chỉ cần nhập 1 lần, tự lưu vĩnh viễn) rồi bấm Thử lại."
-                    )
-                detail = (yt_err or direct_err or self.ffmpeg_err).strip()[-280:]
-                raise RuntimeError("Không đọc được luồng video. " + detail)
+                # Các nền tảng khác (FB/TikTok/Bilibili/Douyin) hoặc YouTube có cookies: dự phòng qua yt-dlp pipe
+                if rc != 0 and not self.segments and not self.stopped:
+                    self.log("Luồng trực tiếp bị CDN hạn chế → tự động chuyển sang chế độ truyền trực tiếp yt-dlp…")
+                    source_url = info.get("resolved_url") or info.get("webpage_url") or self.url
+                    rc, yt_err = await self._run_pipe_segmenter(source_url, bool(info.get("is_live")))
+
+                # Dự phòng cuối cùng cho YouTube nếu cả pipe cũng lỗi
+                if rc != 0 and not self.segments and not self.stopped and yt_id and config.get_gemini_key() and not info.get("is_live"):
+                    await self._run_youtube_native(yt_id, info)
+                    rc = 0
+
+                if rc != 0 and not self.segments and not self.stopped:
+                    combined = f"{direct_err}\n{yt_err}\n{self.ffmpeg_err}"
+                    low = combined.lower()
+                    if any(k in low for k in ("403", "forbidden", "sign in", "not a bot", "cookies", "po token", "login")):
+                        ext = info.get("extractor") or "Nền tảng"
+                        raise RuntimeError(
+                            f"{ext} từ chối tải luồng từ IP máy chủ đám mây (HTTP 403 / yêu cầu xác thực). "
+                            "Hãy mở mục «Cấu hình & API» để dán cookies.txt từ trình duyệt (chỉ cần nhập 1 lần, tự lưu vĩnh viễn) rồi bấm Thử lại."
+                        )
+                    detail = (yt_err or direct_err or self.ffmpeg_err).strip()[-280:]
+                    raise RuntimeError("Không đọc được luồng video. " + detail)
             if self.tasks:
                 await asyncio.gather(*list(self.tasks), return_exceptions=True)
-            self.write_playlist(final=True)
+            if self.player_mode == "hls":
+                self.write_playlist(final=True)
             self.status = "stopped" if self.stopped else "done"
             self.message = "Đã dừng" if self.stopped else "Hoàn tất"
             self.log(self.message)
@@ -712,7 +850,9 @@ class Job:
             speed = round(self.processed_seconds / max(1e-3, time.time() - self.t_first), 2)
         pub_dur = sum(self.segments[i]["duration"] for i in range(self.published))
         est_total = None
-        if self.info.get("duration") and not self.info.get("is_live"):
+        if self.player_mode == "youtube" and self.segments:
+            est_total = len(self.segments)
+        elif self.info.get("duration") and not self.info.get("is_live"):
             est_total = max(1, int(-(-min(self.info["duration"], config.MAX_DURATION) // self.opts.chunk_seconds)))
         seg0_v = self.segments[0].get("v_start") if self.published > 0 else None
         segments_audio = [
@@ -734,6 +874,8 @@ class Job:
             "id": self.id, "url": self.url, "status": self.status, "message": self.message,
             "error": self.error, "warning": self.warning, "info": self.info, "options": asdict(self.opts),
             "language": self.language, "engine": self.active_engine, "demucs": self.use_demucs,
+            "player_mode": self.player_mode,
+            "youtube_id": self.youtube_id,
             "dual_audio": True,
             "voice_generation": self.voice_generation,
             "redubbing": bool(self.redub_task and not self.redub_task.done()),
