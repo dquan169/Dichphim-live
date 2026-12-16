@@ -81,7 +81,7 @@ def build_ytdlp_pipe_cmd(url: str) -> list[str]:
     h = config.MAX_HEIGHT
     fmt = f"b[height<={h}]/b/bv*[height<={h}]+ba/bv*+ba"
     cmd = [
-        "yt-dlp", "--no-playlist", "--no-warnings", "--quiet",
+        "yt-dlp", "--no-playlist", "--no-warnings", "--no-progress",
         "--js-runtimes", "node",
         "-f", fmt,
         "-o", "-",

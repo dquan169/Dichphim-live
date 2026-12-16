@@ -235,7 +235,7 @@ class Job:
         await drain
         return rc
 
-    async def _run_pipe_segmenter(self, source_url: str, is_live: bool) -> int:
+    async def _run_pipe_segmenter(self, source_url: str, is_live: bool) -> tuple[int, str]:
         """Dự phòng khi CDN (YouTube/FB/TikTok) trả 403 cho ffmpeg trực tiếp: bơm luồng từ yt-dlp sang ffmpeg qua pipe."""
         csv_path = self.raw_dir / "segments.csv"
         if csv_path.exists():
@@ -244,9 +244,19 @@ class Job:
         yt_cmd = media.build_ytdlp_pipe_cmd(source_url)
         ff_cmd = media.build_pipe_segmenter_cmd(self.raw_dir, self.opts.chunk_seconds, is_live)
         self.ffmpeg_err = ""
+        yt_err_chunks: list[str] = []
+
+        async def _drain_ytdlp():
+            if not self.pipe_proc or not self.pipe_proc.stderr:
+                return
+            async for line in self.pipe_proc.stderr:
+                yt_err_chunks.append(line.decode(errors="ignore"))
+                if len(yt_err_chunks) > 40:
+                    del yt_err_chunks[:10]
+
         try:
             self.pipe_proc = await asyncio.create_subprocess_exec(
-                *yt_cmd, stdin=asyncio.subprocess.DEVNULL, stdout=w_fd, stderr=asyncio.subprocess.DEVNULL
+                *yt_cmd, stdin=asyncio.subprocess.DEVNULL, stdout=w_fd, stderr=asyncio.subprocess.PIPE
             )
             self.proc = await asyncio.create_subprocess_exec(
                 *ff_cmd, stdin=r_fd, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
@@ -255,6 +265,7 @@ class Job:
             os.close(r_fd)
             os.close(w_fd)
         drain = asyncio.create_task(self._drain_stderr())
+        drain_yt = asyncio.create_task(_drain_ytdlp())
         waiter = asyncio.create_task(self.proc.wait())
         await self._watch_segments(waiter)
         rc = await waiter
@@ -264,7 +275,8 @@ class Job:
                 self.pipe_proc.terminate()
             except ProcessLookupError:
                 pass
-        return rc
+        await drain_yt
+        return rc, "".join(yt_err_chunks)[-1200:]
 
     # ---------- vòng đời ----------
     async def run(self) -> None:
@@ -281,15 +293,26 @@ class Job:
                 self.log("Demucs không khả dụng → chuyển sang chế độ giảm nhỏ tiếng gốc")
 
             rc = await self._run_direct_segmenter(info)
+            direct_err = self.ffmpeg_err
+            yt_err = ""
 
             # Nếu nguồn trả 403/lỗi mở luồng trực tiếp (thường gặp ở YouTube/Facebook/TikTok) → tự động chuyển luồng qua yt-dlp pipe
             if rc != 0 and not self.segments and not self.stopped:
                 self.log("Luồng trực tiếp bị CDN hạn chế → tự động chuyển sang chế độ truyền trực tiếp yt-dlp…")
                 source_url = info.get("resolved_url") or info.get("webpage_url") or self.url
-                rc = await self._run_pipe_segmenter(source_url, bool(info.get("is_live")))
+                rc, yt_err = await self._run_pipe_segmenter(source_url, bool(info.get("is_live")))
 
             if rc != 0 and not self.segments and not self.stopped:
-                raise RuntimeError("Không đọc được luồng video. " + self.ffmpeg_err[-300:])
+                combined = f"{direct_err}\n{yt_err}\n{self.ffmpeg_err}"
+                low = combined.lower()
+                if any(k in low for k in ("403", "forbidden", "sign in", "not a bot", "cookies", "po token", "login")):
+                    ext = info.get("extractor") or "Nền tảng"
+                    raise RuntimeError(
+                        f"{ext} từ chối tải luồng từ IP máy chủ đám mây (HTTP 403 / yêu cầu xác thực). "
+                        "Hãy mở mục «Cấu hình & API» để dán cookies.txt từ trình duyệt (chỉ cần nhập 1 lần, tự lưu vĩnh viễn) rồi bấm Thử lại."
+                    )
+                detail = (yt_err or direct_err or self.ffmpeg_err).strip()[-280:]
+                raise RuntimeError("Không đọc được luồng video. " + detail)
             if self.tasks:
                 await asyncio.gather(*list(self.tasks), return_exceptions=True)
             self.write_playlist(final=True)
