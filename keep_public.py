@@ -2,12 +2,14 @@
 """Duy trì đường hầm HTTPS công khai (ưu tiên localhost.run ổn định, tự dự phòng Cloudflare)
 và chỉ đồng bộ backend.json lên https://dquan169-dichphim.static.hf.space sau khi xác nhận HTTP 200.
 """
+import json
 import os
 import re
 import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -31,10 +33,34 @@ def ensure_cloudflared() -> str:
     return str(bin_path)
 
 
+def _wait_doh_ready(url: str, timeout: float = 28.0) -> bool:
+    """Chờ bản ghi DNS của trycloudflare.com lan truyền qua Cloudflare DoH trước khi gọi DNS cục bộ
+    (tránh lỗi negative-cache NXDOMAIN của bộ phân giải DNS trong VM).
+    """
+    host = urllib.parse.urlparse(url).hostname or ""
+    if not host:
+        return False
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            req = urllib.request.Request(
+                f"https://cloudflare-dns.com/dns-query?name={host}&type=A",
+                headers={"Accept": "application/dns-json", "User-Agent": "DichPhimWatchdog/1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                ans = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                if any(a.get("type") == 1 for a in ans.get("Answer", [])):
+                    return True
+        except Exception:
+            pass
+        time.sleep(2.0)
+    return False
+
+
 def _probe_public(url: str) -> bool:
     try:
         req = urllib.request.Request(f"{url}/api/health", headers={"User-Agent": "DichPhimWatchdog/1.0"})
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=12) as resp:
             return resp.status == 200
     except Exception:
         return False
@@ -70,9 +96,9 @@ def _run_tunnel(provider: str, last_synced: list[str | None]) -> bool:
         wait_dns = 12
     else:
         cf = ensure_cloudflared()
-        cmd = [cf, "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:8000"]
+        cmd = [cf, "tunnel", "--protocol", "http2", "--no-autoupdate", "--url", "http://127.0.0.1:8000"]
         pat = CF_RE
-        wait_dns = 25
+        wait_dns = 28
 
     print(f"[tunnel] starting provider={provider}", flush=True)
     proc = subprocess.Popen(
@@ -95,8 +121,10 @@ def _run_tunnel(provider: str, last_synced: list[str | None]) -> bool:
                 p.terminate()
             return
 
-        # Xác nhận đường hầm phản hồi 200 OK trước khi đẩy lên HF Space
+        # Xác nhận DNS + đường hầm phản hồi 200 OK trước khi đẩy lên HF Space
         u = st["url"]
+        if provider == "cf":
+            _wait_doh_ready(u, timeout=wait_dns)
         ok = False
         deadline = time.time() + wait_dns
         while not st["stop"] and p.poll() is None and time.time() < deadline:
