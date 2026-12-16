@@ -27,14 +27,15 @@ app_port: 7860
 ## Triển khai Backend miễn phí 24/7 lên Render hoặc Koyeb từ GitHub
 
 ### Cách 1: Render (1 chạm qua `render.yaml`)
-1. Đẩy kho mã nguồn này lên GitHub của bạn.
-2. Vào [Render Dashboard](https://dashboard.render.com/) → **New +** → **Blueprint** → chọn repo GitHub này.
-3. Nhập biến môi trường `GEMINI_API_KEY` (khuyên dùng) rồi bấm **Apply**.
-4. Sau khi deploy xong, copy URL HTTPS của Render (VD: `https://dichphim-live.onrender.com`) và dán vào mục **Cấu hình & API → Địa chỉ máy chủ xử lý 24/7** trên giao diện web (hoặc đặt làm backend mặc định).
-5. *(Mẹo giữ thức 24/7 trên Render Free)*: Tạo 1 cron miễn phí (VD: cron-job.org hoặc UptimeRobot) ping `GET https://<ten-app>.onrender.com/api/health` mỗi 10 phút.
+- Bấm triển khai nhanh: **[Deploy to Render](https://render.com/deploy?repo=https://github.com/dquan169/dichphim-live)**
+1. Hoặc vào [Render Dashboard](https://dashboard.render.com/) → **New +** → **Blueprint** → chọn repo `dquan169/dichphim-live`.
+2. Nhập biến môi trường `GEMINI_API_KEY` rồi bấm **Apply**.
+3. Sau khi deploy xong, copy URL HTTPS của Render (VD: `https://dichphim-live.onrender.com`) và dán vào mục **Cấu hình & API → Địa chỉ máy chủ xử lý 24/7** trên web [dquan169-dichphim.static.hf.space](https://dquan169-dichphim.static.hf.space).
+4. *(Mẹo giữ thức 24/7 trên Render Free)*: Tạo 1 cron miễn phí (cron-job.org / UptimeRobot) ping `GET https://<ten-app>.onrender.com/api/health` mỗi 10 phút.
 
 ### Cách 2: Koyeb (Free Tier Docker)
-1. Vào [Koyeb Dashboard](https://app.koyeb.com/) → **Create Web Service** → chọn **GitHub** → chọn repo này.
+- Bấm triển khai nhanh: **[Deploy to Koyeb](https://app.koyeb.com/deploy?type=git&repository=github.com/dquan169/dichphim-live&branch=main&builder=dockerfile&name=dichphim-live&ports=7860;http;/&env[GEMINI_MODEL]=gemini-3.5-flash-lite&env[DISABLE_DEMUCS]=1&env[WARMUP_WHISPER]=0&env[WHISPER_MODEL]=tiny)**
+1. Hoặc vào [Koyeb Dashboard](https://app.koyeb.com/) → **Create Web Service** → chọn **GitHub** → chọn repo `dquan169/dichphim-live`.
 2. Chọn **Builder: Dockerfile**, **Instance: Free**, **Port: `7860`**, **Health check path: `/api/health`**.
 3. Thêm Environment Variables:
    - `GEMINI_API_KEY`: khoá Gemini API của bạn
