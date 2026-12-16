@@ -110,21 +110,21 @@ body.fx-off .lantern { animation: none; }
 /* ---------- topbar ---------- */
 .topbar {
   position: relative; z-index: 10;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 20px clamp(16px, 4vw, 68px) 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 20px clamp(14px, 3.2vw, 58px) 14px;
   user-select: none; -webkit-user-select: none;
 }
 @media (min-width: 1280px) {
-  .topbar { padding-left: 68px; padding-right: 68px; }
+  .topbar { padding-left: 56px; padding-right: 56px; }
 }
-.brand { display: inline-flex; align-items: center; gap: 11px; color: var(--text); text-decoration: none; font-weight: 700; letter-spacing: -.012em; font-size: 17px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; letter-spacing: -.012em; font-size: 16.5px; min-width: 0; }
 .brand em { font-style: normal; color: var(--accent); }
-.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
-.season-mark { font-size: 11px; font-weight: 500; color: var(--text-3); letter-spacing: .03em; margin-top: 2px; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.season-mark { font-size: 11px; font-weight: 500; color: var(--text-3); letter-spacing: .03em; margin-top: 2px; white-space: nowrap; }
 .brand-mark { width: 32px; height: 32px; color: var(--accent); transition: transform .4s cubic-bezier(.2,.8,.2,1); flex: 0 0 auto; }
 .brand:hover .brand-mark { transform: rotate(-6deg) scale(1.06); }
-.topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; justify-content: flex-end; }
-.sys { display: flex; gap: 11px; font-size: 12.5px; color: var(--text-3); margin-right: 2px; white-space: nowrap; }
+.topbar-right { display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; }
+.sys { display: flex; gap: 10px; font-size: 12px; color: var(--text-3); margin-right: 2px; white-space: nowrap; }
 .sys span { display: inline-flex; align-items: center; gap: 6px; }
 .sys i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
 .sys .on i { background: var(--ok); box-shadow: 0 0 0 3px hsl(152 56% 52% / .16); }
@@ -732,6 +732,9 @@ input[type="range"] { accent-color: var(--accent); width: 120px; }
   height: 34px; box-shadow: 0 0 0 1px var(--line) inset; background: hsl(42 20% 100% / .04);
 }
 .drawer-theme-row .theme-chip[aria-pressed="true"] {
+  background: linear-gradient(180deg, hsl(44 96% 66%), var(--accent-2));
+  color: var(--accent-ink);
+  font-weight: 700;
   box-shadow: none;
 }
 
@@ -779,6 +782,9 @@ input[type="range"] { accent-color: var(--accent); width: 120px; }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
 /* ---------- responsive ---------- */
+@media (max-width: 1420px) {
+  .sys { display: none; }
+}
 @media (max-width: 1279px) {
   .lantern { display: none; }
 }
@@ -789,13 +795,20 @@ input[type="range"] { accent-color: var(--accent); width: 120px; }
   .wvb-selects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
+  .topbar { padding: 14px 12px 10px; gap: 8px; }
+  .brand { gap: 8px; font-size: 15.5px; }
+  .brand-mark { width: 28px; height: 28px; }
+  .season-mark { display: none; }
+  .topbar-right { gap: 5px; }
+  .topbar .btn { height: 34px; padding: 0 10px; font-size: 12px; gap: 5px; }
+  .topbar .menu-btn { padding: 0 9px 0 6px; gap: 6px; }
+  .topbar .btn-icon-label { display: none; }
   .settings { grid-template-columns: 1fr; padding: 16px; }
   .field-split { grid-template-columns: 1fr; }
   .recent-cards { grid-template-columns: 1fr; }
   .steps { grid-template-columns: 1fr 1fr; }
-  .sys { display: none; }
   .theme-switch { display: none; }
-  .btn-icon-label span, .hide-xs { display: none; }
+  .hide-xs { display: none; }
   .url-bar { padding-left: 42px; }
   .url-icon { left: 16px; }
   .url-bar .btn { padding: 0 16px; }

@@ -2343,6 +2343,11 @@
   renderHistoryUi();
   renderSettings();
 
+  window.addEventListener("hashchange", () => {
+    const m = location.hash.match(/job=([a-f0-9]{10})/);
+    if (m && (!job || job.id !== m[1])) restoreSessionOnBoot();
+  });
+
   resolveApiBase().then(async () => {
     loadHealth();
     await restoreSessionOnBoot();
