@@ -61,10 +61,11 @@ def build_segmenter_cmd(streams: list[dict], out_dir: Path, chunk: int, is_live:
     cmd += ["-map", f"{v_idx}:v:0", "-map", f"{a_idx}:a:0?"]
     if not is_live:
         cmd += ["-t", str(config.MAX_DURATION)]
-    enc_threads = "1" if (os.cpu_count() or 2) <= 2 else "2"
+    enc_threads = "2" if (os.cpu_count() or 2) <= 2 else "3"
     cmd += [
         "-vf", f"scale=-2:'min({config.MAX_HEIGHT},ih)',format=yuv420p",
-        "-c:v", "libx264", "-preset", config.X264_PRESET, "-crf", "23", "-threads", enc_threads,
+        "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-threads", enc_threads,
+        "-g", "60", "-keyint_min", "30",
         "-force_key_frames", f"expr:gte(t,n_forced*{chunk})", "-sc_threshold", "0",
         "-c:a", "aac", "-b:a", "128k", "-ar", str(SR), "-ac", "2",
         "-muxdelay", "0", "-muxpreload", "0",
@@ -95,7 +96,7 @@ def build_ytdlp_pipe_cmd(url: str) -> list[str]:
 
 def build_pipe_segmenter_cmd(out_dir: Path, chunk: int, is_live: bool) -> list[str]:
     """Đọc luồng media trực tiếp từ stdin (do yt-dlp bơm vào) và cắt phân đoạn HLS."""
-    enc_threads = "1" if (os.cpu_count() or 2) <= 2 else "2"
+    enc_threads = "2" if (os.cpu_count() or 2) <= 2 else "3"
     cmd = [
         "ffmpeg", "-hide_banner", "-loglevel", "error",
         "-i", "pipe:0",
@@ -105,7 +106,8 @@ def build_pipe_segmenter_cmd(out_dir: Path, chunk: int, is_live: bool) -> list[s
         cmd += ["-t", str(config.MAX_DURATION)]
     cmd += [
         "-vf", f"scale=-2:'min({config.MAX_HEIGHT},ih)',format=yuv420p",
-        "-c:v", "libx264", "-preset", config.X264_PRESET, "-crf", "23", "-threads", enc_threads,
+        "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-threads", enc_threads,
+        "-g", "60", "-keyint_min", "30",
         "-force_key_frames", f"expr:gte(t,n_forced*{chunk})", "-sc_threshold", "0",
         "-c:a", "aac", "-b:a", "128k", "-ar", str(SR), "-ac", "2",
         "-muxdelay", "0", "-muxpreload", "0",

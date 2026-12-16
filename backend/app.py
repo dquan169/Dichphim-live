@@ -47,7 +47,7 @@ app.add_middleware(
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Content-Disposition"],
+    expose_headers=["Content-Disposition", "Content-Length", "Content-Range", "Accept-Ranges"],
 )
 
 
@@ -346,10 +346,10 @@ async def subtitles(job_id: str, fmt: str, bilingual: bool = False):
                              headers={"Content-Disposition": f'attachment; filename="{name}.{fmt}"'})
 
 
-@app.get("/media/{job_id}/{name}")
+@app.api_route("/media/{job_id}/{name}", methods=["GET", "HEAD"])
 async def media_file(job_id: str, name: str):
     if not re.fullmatch(r"[a-f0-9]{10}", job_id) or not re.fullmatch(
-        r"(index\.m3u8|seg_\d{5}\.ts|(?:voice|bg)_\d{5}\.mp3)", name
+        r"(index\.m3u8|seg_\d{5}\.ts|bg_\d{5}\.mp3|voice_\d{5}(?:_[a-f0-9]{6,16})?\.mp3)", name
     ):
         raise HTTPException(404)
     path = config.DATA_DIR / job_id / "out" / name
@@ -359,8 +359,8 @@ async def media_file(job_id: str, name: str):
         return FileResponse(path, media_type="application/vnd.apple.mpegurl",
                             headers={"Cache-Control": "no-store"})
     if name.endswith(".mp3"):
-        # voice_*.mp3 có thể được lồng lại khi người dùng đổi giọng trực tiếp (kèm ?v=...)
-        cc = "no-cache" if name.startswith("voice_") else "public, max-age=3600"
+        # File voice theo chữ ký giọng (voice_00000_<sig>.mp3) là bất biến nên trình duyệt có thể cache mượt mà
+        cc = "public, max-age=3600" if ("_" in name[6:] or name.startswith("bg_")) else "no-cache"
         return FileResponse(path, media_type="audio/mpeg", headers={"Cache-Control": cc})
     return FileResponse(path, media_type="video/mp2t", headers={"Cache-Control": "public, max-age=3600"})
 

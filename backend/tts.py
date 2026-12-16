@@ -14,8 +14,8 @@ from . import media
 log = logging.getLogger("dichphim.tts")
 SR = media.SR
 
-# Giới hạn 2 kết nối WebSocket đồng thời tới Bing TTS để tránh lỗi 1006 rate-limit trên IP đám mây
-_WS_SEM = asyncio.Semaphore(2)
+# Cho phép 4 kết nối WebSocket song song tới Bing TTS để lồng tiếng & đổi giọng trực tiếp nhanh gấp đôi
+_WS_SEM = asyncio.Semaphore(4)
 _PREVIEW_CACHE: dict[tuple[str, str], bytes] = {}
 
 VOICES = {
@@ -223,7 +223,7 @@ def tone_volume_scale(tone: str = "normal") -> float:
 
 
 def _clean_for_tts(text: str) -> str:
-    t = re.sub(r"[\[\]【】「」『』<>《》*#_~`]+", " ", (text or "").strip())
+    t = re.sub(r"[\[\]【】「」『』<>《》*#_~`♪♫🎵🎶🎤🎧]+", " ", (text or "").strip())
     t = re.sub(r"\s*([,;:])\s*", r"\1 ", t)
     t = re.sub(r"\.{2,}", "… ", t)
     t = re.sub(r"\s+", " ", t).strip()

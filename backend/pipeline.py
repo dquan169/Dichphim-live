@@ -3,6 +3,7 @@
 → lưu trạng thái ra đĩa & hỗ trợ đổi giọng thuyết minh trực tiếp khi đang xem.
 """
 import asyncio
+import hashlib
 import json
 import logging
 import math
@@ -55,6 +56,10 @@ class JobOptions:
             self.dub_style = "natural"
         self.chunk_seconds = int(min(30, max(6, self.chunk_seconds)))
         return self
+
+    def voice_sig(self) -> str:
+        raw = f"{self.target_lang}|{self.voice}|{self.female_voice}|{self.male_voice}|{self.ai_voice}|{self.dub_style}"
+        return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:10]
 
 
 class Job:
@@ -128,6 +133,7 @@ class Job:
                         "v_start": s.get("v_start"),
                         "has_voice": bool(s.get("has_voice")),
                         "voice_ver": int(s.get("voice_ver", 1)),
+                        "voice_file": s.get("voice_file"),
                         "lines": s.get("lines") or [],
                     }
                     for s in self.segments
@@ -298,7 +304,8 @@ class Job:
         watch_url = f"https://www.youtube.com/watch?v={vid}"
         raw_dur = float(info.get("duration") or 0)
         total = min(raw_dur if raw_dur > 0 else 300.0, float(config.MAX_DURATION))
-        chunk = float(min(30, max(20, self.opts.chunk_seconds * 2)))
+        first_chunk = float(min(18, max(12, self.opts.chunk_seconds)))
+        next_chunk = float(min(26, max(18, self.opts.chunk_seconds + 8)))
 
         self.segments = []
         self.ready = set()
@@ -308,7 +315,8 @@ class Job:
         cur = 0.0
         idx = 0
         while cur < total - 0.5:
-            dur = min(chunk, total - cur)
+            c_len = first_chunk if idx == 0 else next_chunk
+            dur = min(c_len, total - cur)
             self.segments.append({
                 "index": idx,
                 "start": round(cur, 2),
@@ -318,6 +326,7 @@ class Job:
                 "v_start": round(cur, 2),
                 "has_voice": False,
                 "voice_ver": self.voice_generation,
+                "voice_file": None,
                 "lines": [],
             })
             cur += dur
@@ -374,12 +383,13 @@ class Job:
 
                     opts_snap = JobOptions(**asdict(self.opts))
                     gen = self.voice_generation
+                    sig = opts_snap.voice_sig()
                     n_samples = max(1, int(round(dur * SR)))
                     voice_pcm, _, has_voice = await self._render_voice_track(lines, dur, n_samples, opts_snap)
                     if has_voice:
-                        await media.encode_mp3(
-                            voice_pcm, self.out_dir / f"voice_{i:05d}.mp3", mono=True, bitrate="64k"
-                        )
+                        vf = f"voice_{i:05d}_{sig}.mp3"
+                        await media.encode_mp3(voice_pcm, self.out_dir / vf, mono=True, bitrate="64k")
+                        seg["voice_file"] = vf
                     seg["has_voice"] = has_voice
                     seg["voice_ver"] = gen
                     seg["status"] = "done"
@@ -646,15 +656,14 @@ class Job:
         self.voice_generation += 1
         gen = self.voice_generation
         opts_snap = JobOptions(**asdict(self.opts))
+        sig = opts_snap.voice_sig()
         self.log(f"Đổi giọng trực tiếp: {opts_snap.voice} · phong cách {opts_snap.dub_style}")
 
         if self.redub_task and not self.redub_task.done():
             self.redub_task.cancel()
 
+        # Khi tắt giọng: KHÔNG xoá has_voice / voice_file cũ để bật lại tức thì trong 0ms!
         if opts_snap.voice == "off":
-            for s in self.segments:
-                s["has_voice"] = False
-                s["voice_ver"] = gen
             self.save_snapshot()
             return self.to_dict(since=len(self.cues))
 
@@ -667,31 +676,63 @@ class Job:
                 break
         eligible.sort(key=lambda s: (0 if s["index"] >= cur_idx else 1, abs(s["index"] - cur_idx)))
 
-        async def _redub_worker():
-            for seg in eligible:
+        # Đoạn nào đã có sẵn bản cache đĩa cho chữ ký giọng này → chuyển NGAY TỨC THÌ 0ms!
+        need_synth: list[dict] = []
+        for seg in eligible:
+            idx = seg["index"]
+            vf = f"voice_{idx:05d}_{sig}.mp3"
+            cached = self.out_dir / vf
+            if cached.exists() and cached.stat().st_size > 200:
+                seg["voice_file"] = vf
+                seg["has_voice"] = True
+                seg["voice_ver"] = gen
+            else:
+                need_synth.append(seg)
+
+        async def _redub_one(seg: dict) -> None:
+            if gen != self.voice_generation:
+                return
+            idx = seg["index"]
+            dur = float(seg["duration"])
+            n_samples = max(1, int(round(dur * SR)))
+            try:
+                voice_pcm, _, has_voice = await self._render_voice_track(seg["lines"], dur, n_samples, opts_snap)
                 if gen != self.voice_generation:
                     return
-                idx = seg["index"]
-                dur = float(seg["duration"])
-                n_samples = max(1, int(round(dur * SR)))
-                try:
-                    voice_pcm, _, has_voice = await self._render_voice_track(seg["lines"], dur, n_samples, opts_snap)
-                    if gen != self.voice_generation:
-                        return
-                    if has_voice:
-                        final_path = self.out_dir / f"voice_{idx:05d}.mp3"
-                        tmp_path = self.out_dir / f"voice_{idx:05d}.tmp.mp3"
-                        await media.encode_mp3(voice_pcm, tmp_path, mono=True, bitrate="64k")
-                        tmp_path.replace(final_path)
-                    seg["has_voice"] = has_voice
+                if has_voice:
+                    vf = f"voice_{idx:05d}_{sig}.mp3"
+                    final_path = self.out_dir / vf
+                    tmp_path = self.out_dir / f"voice_{idx:05d}_{sig}.tmp.mp3"
+                    await media.encode_mp3(voice_pcm, tmp_path, mono=True, bitrate="64k")
+                    tmp_path.replace(final_path)
+                    seg["voice_file"] = vf
+                    seg["has_voice"] = True
                     seg["voice_ver"] = gen
                     self.save_snapshot()
-                except asyncio.CancelledError:
-                    return
-                except Exception as e:
-                    log.warning("[%s] Đổi giọng đoạn %d lỗi: %s", self.id, idx + 1, e)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                log.warning("[%s] Đổi giọng đoạn %d lỗi: %s", self.id, idx + 1, e)
 
-        if eligible:
+        async def _redub_worker():
+            if not need_synth:
+                return
+            try:
+                # Xử lý đoạn người dùng đang xem TRƯỚC TIÊN để chuyển giọng nhanh nhất có thể
+                await _redub_one(need_synth[0])
+                rest = need_synth[1:]
+                if rest and gen == self.voice_generation:
+                    rsem = asyncio.Semaphore(2)
+
+                    async def _run_rest(s: dict):
+                        async with rsem:
+                            await _redub_one(s)
+
+                    await asyncio.gather(*(_run_rest(s) for s in rest))
+            except asyncio.CancelledError:
+                return
+
+        if need_synth:
             self.redub_task = asyncio.create_task(_redub_worker())
         self.save_snapshot()
         return self.to_dict(since=len(self.cues))
@@ -791,6 +832,7 @@ class Job:
         # Đọc lại tuỳ chọn giọng mới nhất phòng trường hợp người dùng vừa đổi giọng khi đang dịch
         opts_snap = JobOptions(**asdict(self.opts))
         gen = self.voice_generation
+        sig = opts_snap.voice_sig()
 
         if opts_snap.voice == "off" or not lines:
             seg["has_voice"] = False
@@ -830,14 +872,17 @@ class Job:
 
         seg["has_voice"] = has_voice
         seg["voice_ver"] = gen
+        vf = f"voice_{i:05d}_{sig}.mp3" if has_voice else None
+        if vf:
+            seg["voice_file"] = vf
 
         io_tasks = [
             media.mux(raw, bg, out, start=v_start),
             media.encode_mp3(bg, self.out_dir / f"bg_{i:05d}.mp3", mono=False, bitrate="96k"),
         ]
-        if has_voice:
+        if has_voice and vf:
             io_tasks.append(
-                media.encode_mp3(voice, self.out_dir / f"voice_{i:05d}.mp3", mono=True, bitrate="64k")
+                media.encode_mp3(voice, self.out_dir / vf, mono=True, bitrate="64k")
             )
         await asyncio.gather(*io_tasks)
         return len(lines)
@@ -867,6 +912,7 @@ class Job:
                 "dur": round(self.segments[idx]["duration"], 4),
                 "voice": bool(self.segments[idx].get("has_voice")),
                 "v": int(self.segments[idx].get("voice_ver", 1)),
+                "vf": self.segments[idx].get("voice_file") or f"voice_{idx:05d}.mp3",
             }
             for idx in range(self.published)
         ]

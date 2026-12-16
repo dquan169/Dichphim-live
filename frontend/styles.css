@@ -153,6 +153,11 @@ body.fx-off .festive-canvas,
 body.fx-off .aurora-wash { display: none; }
 body.fx-off .bulb { animation: none; opacity: .55; }
 body.fx-off .hanging-ornament { animation: none; }
+/* Tạm nghỉ hiệu ứng GPU nền khi video đang phát để phát phim & thuyết minh mượt tuyệt đối trên điện thoại */
+body.watching-playing .festive-canvas { opacity: 0; }
+body.watching-playing .aurora-wash { animation-play-state: paused !important; opacity: .35; }
+body.watching-playing .bulb,
+body.watching-playing .hanging-ornament { animation-play-state: paused !important; }
 
 /* ---------- topbar ---------- */
 .topbar {

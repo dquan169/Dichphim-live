@@ -9,10 +9,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="icon" type="image/png" href="./favicon.png?v=2027j">
-  <link rel="stylesheet" href="./styles.css?v=2027j">
+  <link rel="icon" type="image/png" href="./favicon.png?v=2027k">
+  <link rel="stylesheet" href="./styles.css?v=2027k">
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js" defer></script>
-  <script src="./app.js?v=2027j" defer></script>
+  <script src="./app.js?v=2027k" defer></script>
 </head>
 <body>
   <!-- Lớp hiệu ứng tuyết pha lê / hoa mai hoa đào & pháo hoa lung linh (tắt hoàn toàn khi toàn màn hình) -->
@@ -438,7 +438,7 @@
     <section class="watch" id="watch" hidden>
       <div class="stage">
         <div class="player" id="player-wrap">
-          <video id="video" playsinline crossorigin="anonymous" controls disablePictureInPicture></video>
+          <video id="video" playsinline webkit-playsinline preload="auto" controls disablePictureInPicture></video>
           <div class="yt-host" id="yt-player-host" hidden></div>
           <div class="subs" id="sub-overlay" aria-live="off">
             <p class="sub-orig" id="sub-orig"></p>

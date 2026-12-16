@@ -141,25 +141,30 @@ def _prompt(duration: float, target: str, context: list[dict], title: str | None
     viet = (
         "\nFor Vietnamese ('vi'): write fluid, expressive spoken Vietnamese like a seasoned Vietnamese film "
         "voice-over artist (thuyết minh phim uyển chuyển, giàu cảm xúc, tự nhiên như lời gốc — tuyệt đối không cứng nhắc như dịch máy). "
+        "For sung lyrics (bài hát, điệp khúc, nhạc phim), translate poetically and smoothly so it sounds natural and moving when voiced aloud (DO NOT add music note symbols like ♪). "
         "Match the rhythm, pauses (use commas and ellipses '…' where the actor breathes), emotional nuance, and approximate syllable length of each original line so the voice actor never sounds rushed or robotic. "
         "Choose authentic pronouns (ta/ngươi, lão tử, huynh/đệ, tiểu tử, phu tử, chủ sự, công tử, tiểu thư for historical/costume/anime; anh/em, tôi/cậu, mình/bạn, ông/bà for modern) consistent with relationships and mood; keep Chinese proper names in Hán-Việt reading. "
         "Avoid stiff literal phrases ('bạn thậm chí không thể', 'một cách...', 'việc...')."
         if target == "vi" else ""
     )
-    return f"""You are a master film dubbing scriptwriter and speech transcriber.
+    return f"""You are a master film dubbing scriptwriter, lyric translator, and vocal transcriber.
 The attached audio is a {duration:.2f}-second clip cut from a longer video{f' titled "{title}"' if title else ''}.
-It may start or end mid-sentence.
+It may start or end mid-sentence or mid-song.
 
-Tasks:
-1. Auto-detect the spoken language.
-2. Transcribe EVERY SINGLE spoken utterance from 0.0s to {duration:.2f}s — including fast narration, all dialogue turns, short interjections ("Hả?", "Đi thôi!"), whispers, system/announcer voices, speech over background music, and dialogue right after sound effects or chimes. Never skip or summarize any speech.
-3. Split long monologues or multi-speaker exchanges into natural breathing clauses of 1.5–5.5 seconds (one sentence or clause per item, never a 10+ second paragraph). Timestamps must be within [0, {duration:.2f}], accurate to 0.1 s, non-overlapping, in chronological order.
-4. Translate each segment into {tgt} ready to be spoken aloud in the exact same time slot — concise, rhythmic, natural and emotionally faithful to the original speaker.{viet}
-5. Identify each speaker's apparent gender ("male", "female", or "unknown") and delivery tone ("normal", "calm", "excited", "angry", "sad", "whisper", or "narrator").
+CRITICAL RULE — NEVER SKIP ANY HUMAN VOICE:
+1. Auto-detect the spoken/sung language.
+2. Transcribe EVERY SINGLE human vocal line from 0.0s to {duration:.2f}s — including:
+   - ALL spoken dialogue, fast speech, short interjections ("Hả?", "Đi thôi!"), whispers, shouts, off-screen/phone/announcer voices.
+   - ALL narrator / storyteller / documentary / review voice-overs (người kể chuyện, lời dẫn), even if soft or over loud background music.
+   - ALL SINGING and SONG LYRICS (mọi đoạn hát, điệp khúc, nhạc phim OST, bài hát học ngoại ngữ, hát nền có lời) — translate every sung line cleanly without skipping ANY verse!
+   Never output musical note symbols (♪, ♫) or brackets like [Music] in "text" or "translation".
+3. Split long monologues, narration, or song verses into natural breathing clauses of 1.5–5.5 seconds (one sentence or lyric line per item, never a 10+ second block). Timestamps must be within [0, {duration:.2f}], accurate to 0.1 s, non-overlapping, in chronological order.
+4. Translate each segment into {tgt} ready to be spoken aloud in the exact same time slot — concise, rhythmic, natural and emotionally faithful to the original speaker or singer.{viet}
+5. Identify each speaker/singer's apparent gender ("male", "female", or "unknown") and delivery tone ("normal", "calm", "excited", "angry", "sad", "whisper", or "narrator").
 
-Only ignore pure instrumental music or non-vocal sound effects. If there is genuinely zero speech in the clip, return an empty "segments" array.
+Only skip pure instrumental sections that contain ZERO human words (spoken or sung). If there is genuinely zero spoken or sung wording in the entire clip, return an empty "segments" array.
 
-Previous dialogue (maintain character pronouns, names and story flow):
+Previous dialogue/lyrics (maintain character pronouns, names and continuity):
 {ctx}"""
 
 
@@ -195,7 +200,17 @@ async def _gemini_transcribe_translate(audio_mp3: bytes, duration: float, target
                     config=types.GenerateContentConfig(**cfg)),
                 timeout=42)
             data = json.loads(resp.text or "{}")
-            data.setdefault("segments", [])
+            cleaned = []
+            for s in data.get("segments") or []:
+                txt = _strip_music_symbols(s.get("text") or "")
+                tr = _strip_music_symbols(s.get("translation") or "")
+                if not tr or _is_pure_non_speech_label(txt, tr):
+                    continue
+                s = dict(s)
+                s["text"] = txt
+                s["translation"] = tr
+                cleaned.append(s)
+            data["segments"] = cleaned
             data["engine"] = "gemini"
             return data
         except errors.ClientError as e:
@@ -203,7 +218,7 @@ async def _gemini_transcribe_translate(audio_mp3: bytes, duration: float, target
             now = time.time()
             err_txt = str(e)
             if e.code == 400 and ("API_KEY_INVALID" in err_txt or "API key not valid" in err_txt):
-                # Nếu khoá UI nhập nhầm bị lỗi trong khi máy chủ có khoá .env hợp lệ → tự khôi phục khoá .env
+                # Nếu khoá UI nhập nhầm bị lỗi trong khi máy chủ có khoá .env hợp lệ → tự khôi phục khoá hợp lệ từ máy chủ
                 env_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
                 cur_key = config.get_gemini_key()
                 if env_key and cur_key != env_key:
@@ -231,10 +246,26 @@ async def _gemini_transcribe_translate(audio_mp3: bytes, duration: float, target
     raise GeminiError(f"Gemini hết hạn mức hoặc tạm bận trên tất cả mô hình: {last}")
 
 
-_NON_SPEECH_RE = (
-    "nhạc không lời", "nhạc nền", "instrumental", "[music]", "(music)",
-    "♪", "không có lời", "no speech", "silence", "im lặng",
-)
+_NON_SPEECH_EXACT = {
+    "nhạc không lời", "nhạc nền", "nhạc dạo", "instrumental", "music", "background music",
+    "không có lời", "no speech", "silence", "im lặng", "tiếng nhạc", "âm nhạc",
+}
+
+
+def _strip_music_symbols(text: str) -> str:
+    import re
+    t = re.sub(r"[♪♫🎵🎶🎤🎧]+", " ", str(text or ""))
+    t = re.sub(r"\s+", " ", t).strip()
+    return t
+
+
+def _is_pure_non_speech_label(txt: str, tr: str) -> bool:
+    import re
+    for raw in (tr, txt):
+        cleaned = re.sub(r"^[\[\(\{<«\"'*\-\s]+|[\]\)\}>»\"'*\-\s.!?,;:]+$", "", (raw or "").strip()).lower()
+        if cleaned and cleaned in _NON_SPEECH_EXACT:
+            return True
+    return False
 
 
 async def transcribe_translate_youtube_chunk(
@@ -260,20 +291,23 @@ async def transcribe_translate_youtube_chunk(
     viet = (
         "\nFor Vietnamese ('vi'): write fluid, expressive spoken Vietnamese like a seasoned Vietnamese film "
         "dubbing voice artist (thuyết minh tự nhiên, giàu cảm xúc, uyển chuyển như lời gốc). "
+        "For sung lyrics (bài hát, điệp khúc, nhạc phim), translate poetically and smoothly so it flows naturally when voiced aloud (DO NOT include ♪ symbols). "
         "Keep Chinese proper names in Hán-Việt reading."
         if target == "vi" else ""
     )
-    prompt = f"""You are a master film dubbing scriptwriter and speech transcriber.
-Listen carefully to EVERY spoken word and sung lyric in this {dur:.1f}-second YouTube segment (covering video timeline {start_s:.1f}s to {end_s:.1f}s{f' of "{title}"' if title else ''}).
+    prompt = f"""You are a master film dubbing scriptwriter, lyric translator, and vocal transcriber.
+Listen carefully to EVERY SINGLE human vocal — spoken dialogue, narrator/storyteller voice-over, AND EVERY SUNG LYRIC — in this {dur:.1f}-second YouTube segment (covering video timeline {start_s:.1f}s to {end_s:.1f}s{f' of "{title}"' if title else ''}).
 
-Tasks:
+CRITICAL RULES — DO NOT SKIP ANY VOCAL LINE:
 1. Auto-detect the spoken/sung language and output its Vietnamese name (e.g. "Tiếng Trung", "Tiếng Anh", "Tiếng Nhật", "Tiếng Hàn", "Tiếng Việt").
-2. Transcribe EVERY spoken utterance or vocal line in this segment — NEVER output pure instrumental music, silence, or placeholder labels like "Nhạc không lời" or "[Music]". If there is only instrumental music or silence, return an empty "segments" array.
-3. Split into natural clauses of 1.5–5.5 seconds. Timestamps "start" and "end" must be in seconds RELATIVE to the start of this clip (between 0.0 and {dur:.1f}), accurate to 0.1s, non-overlapping, in chronological order.
+2. Transcribe 100% of ALL spoken words, narrator/storyteller lines (người kể chuyện, lời dẫn), character dialogue, AND ALL SINGING / SONG LYRICS (mọi câu hát, điệp khúc, nhạc phim). NEVER skip singing or narration over music!
+   - Do NOT include musical note symbols (♪, ♫) or labels like "[Music]" or "Nhạc không lời".
+   - Only return an empty "segments" array if the ENTIRE segment is pure instrumental music or silence with ZERO human words (neither spoken nor sung).
+3. Split into natural breathing lines/verses of 1.5–5.5 seconds. Timestamps "start" and "end" must be in seconds RELATIVE to the start of this clip (between 0.0 and {dur:.1f}), accurate to 0.1s, non-overlapping, in chronological order.
 4. Translate each line into concise, natural, emotionally faithful {tgt} ready to be voiced aloud.{viet}
-5. Identify apparent speaker gender ("male", "female", or "unknown") and delivery tone ("normal", "calm", "excited", "angry", "sad", "whisper", or "narrator").
+5. Identify apparent speaker/singer gender ("male", "female", or "unknown") and delivery tone ("normal", "calm", "excited", "angry", "sad", "whisper", or "narrator").
 
-Previous dialogue (maintain character pronouns and continuity):
+Previous dialogue/lyrics (maintain character pronouns and continuity):
 {ctx}"""
 
     part = types.Part(
@@ -320,12 +354,11 @@ Previous dialogue (maintain character pronouns and continuity):
 
             cleaned = []
             for s in raw_segs:
-                txt = (s.get("text") or "").strip()
-                tr = (s.get("translation") or "").strip()
+                txt = _strip_music_symbols(s.get("text") or "")
+                tr = _strip_music_symbols(s.get("translation") or "")
                 if not tr or tr.lower() == target.lower() or tr.lower() == LANG_NAMES.get(target, "").lower():
                     continue
-                low_both = f"{txt} {tr}".lower()
-                if any(tok in low_both for tok in _NON_SPEECH_RE):
+                if _is_pure_non_speech_label(txt, tr):
                     continue
                 st = float(s.get("start", 0)) - (start_s if use_abs else 0.0)
                 en = float(s.get("end", st + 2.0)) - (start_s if use_abs else 0.0)
@@ -446,12 +479,14 @@ def analyze_voice_prosody(pcm_stereo_slice: np.ndarray | None, text: str = "") -
 
 
 def _is_hallucination(text: str, rms: float, no_speech_prob: float) -> bool:
-    t = text.strip().lower()
+    t = _strip_music_symbols(text).strip().lower()
     if not t:
         return True
-    if rms < 0.012 and no_speech_prob > 0.85:
+    if _is_pure_non_speech_label(t, t):
         return True
-    if rms < 0.022 and any(h in t for h in _HALLUCINATION_RE_STRS):
+    if rms < 0.008 and no_speech_prob > 0.90:
+        return True
+    if rms < 0.018 and any(h in t for h in _HALLUCINATION_RE_STRS):
         return True
     return False
 
@@ -461,8 +496,8 @@ def _find_uncovered_speech(
     covered: list[tuple[float, float]],
     duration: float,
 ) -> list[tuple[float, float]]:
-    """Tìm các khoảng có tiếng người nói (theo Silero VAD + năng lượng kênh giữa) nhưng bị Whisper bỏ sót
-    (thường xảy ra sau tiếng chuông hiệu ứng hệ thống hoặc nhạc dạo).
+    """Tìm các khoảng có tiếng người nói hoặc tiếng hát (theo Silero VAD + năng lượng giọng)
+    nhưng bị Whisper bỏ sót (thường gặp ở đoạn hát, lời dẫn nền nhạc hoặc sau tiếng chuông).
     """
     step = 0.10
     n_bins = max(1, int(round(duration / step)))
@@ -500,7 +535,7 @@ def _find_uncovered_speech(
     return [
         (max(0.0, a - 0.12), min(duration, b + 0.15))
         for a, b in gaps
-        if (b - a) >= 0.70
+        if (b - a) >= 0.65
     ]
 
 
@@ -511,7 +546,7 @@ def _split_into_clauses(seg_dict: dict, duration: float) -> list[dict]:
     import re
     st = max(0.0, min(float(seg_dict["start"]), duration))
     en = max(st + 0.3, min(float(seg_dict["end"]), duration))
-    txt = (seg_dict.get("text") or "").strip()
+    txt = _strip_music_symbols(seg_dict.get("text") or "")
     words = seg_dict.get("words") or []
     if not txt:
         return []
@@ -536,7 +571,7 @@ def _split_into_clauses(seg_dict: dict, duration: float) -> list[dict]:
                 or (c_dur >= 4.6 and (nxt_gap >= 0.08 or has_punct))
                 or c_dur >= 6.0
             ):
-                c_txt = "".join(x["word"] for x in buf_w).strip(" ,，;；")
+                c_txt = _strip_music_symbols("".join(x["word"] for x in buf_w).strip(" ,，;；"))
                 if c_txt:
                     clauses.append({
                         "start": max(0.0, min(c_st, duration)),
@@ -547,7 +582,7 @@ def _split_into_clauses(seg_dict: dict, duration: float) -> list[dict]:
         if buf_w:
             c_st = float(buf_w[0]["start"])
             c_en = float(buf_w[-1]["end"])
-            c_txt = "".join(x["word"] for x in buf_w).strip(" ,，;；")
+            c_txt = _strip_music_symbols("".join(x["word"] for x in buf_w).strip(" ,，;；"))
             if c_txt:
                 clauses.append({
                     "start": max(0.0, min(c_st, duration)),
@@ -595,15 +630,15 @@ def _whisper_run(
 
     from faster_whisper.vad import VadOptions, get_speech_timestamps
     vad_opts = VadOptions(
-        threshold=0.25,
-        min_speech_duration_ms=110,
-        min_silence_duration_ms=180,
-        speech_pad_ms=220,
+        threshold=0.18,
+        min_speech_duration_ms=90,
+        min_silence_duration_ms=160,
+        speech_pad_ms=240,
     )
     vads = get_speech_timestamps(mono_16k, vad_opts)
     speech_spans: list[tuple[float, float]] = [(v["start"] / 16000.0, v["end"] / 16000.0) for v in vads]
 
-    # Bổ sung phát hiện vùng năng lượng giọng nói kênh giữa (phòng khi nhạc nền hoặc chuông hệ thống đè lên VAD)
+    # Bổ sung phát hiện vùng năng lượng giọng nói & giọng hát (tránh bỏ sót hát nền nhạc hoặc lời kể chuyện)
     if pcm_stereo is not None and len(pcm_stereo) >= config.SAMPLE_RATE // 2:
         hop_s = 0.5
         hop_n = int(hop_s * config.SAMPLE_RATE)
@@ -611,7 +646,7 @@ def _whisper_run(
             blk = pcm_stereo[off:off + hop_n]
             c_rms = float(np.sqrt(np.mean((0.5 * (blk[:, 0] + blk[:, 1])) ** 2)))
             s_rms = float(np.sqrt(np.mean((0.5 * (blk[:, 0] - blk[:, 1])) ** 2))) + 1e-6
-            if c_rms > 0.042 and c_rms > s_rms * 1.32:
+            if (c_rms > 0.028 and c_rms > s_rms * 1.12) or c_rms > 0.055:
                 t0 = off / config.SAMPLE_RATE
                 speech_spans.append((t0, min(duration, t0 + hop_s)))
 
@@ -623,7 +658,7 @@ def _whisper_run(
         return {
             "start": float(s.start) + offset,
             "end": float(s.end) + offset,
-            "text": (s.text or "").strip(),
+            "text": _strip_music_symbols(s.text or ""),
             "nsp": float(getattr(s, "no_speech_prob", 0.0) or 0.0),
             "words": ws,
         }
@@ -639,18 +674,18 @@ def _whisper_run(
             initial_prompt=init_p,
             vad_filter=True,
             vad_parameters=dict(
-                threshold=0.25,
-                min_speech_duration_ms=110,
-                min_silence_duration_ms=180,
-                speech_pad_ms=220,
+                threshold=0.18,
+                min_speech_duration_ms=90,
+                min_silence_duration_ms=160,
+                speech_pad_ms=240,
             ),
-            no_speech_threshold=0.88,
-            compression_ratio_threshold=2.2,
+            no_speech_threshold=0.92,
+            compression_ratio_threshold=2.3,
             repetition_penalty=1.15,
             no_repeat_ngram_size=3,
             condition_on_previous_text=False,
         )
-        collected = [_seg_to_dict(s) for s in segs_iter if (s.text or "").strip()]
+        collected = [_seg_to_dict(s) for s in segs_iter if _strip_music_symbols(s.text or "")]
         lang_code = getattr(info, "language", None) or ""
 
         if not collected and speech_spans:
@@ -660,16 +695,16 @@ def _whisper_run(
                 word_timestamps=True,
                 initial_prompt=init_p,
                 vad_filter=False,
-                no_speech_threshold=0.90,
-                compression_ratio_threshold=2.2,
+                no_speech_threshold=0.95,
+                compression_ratio_threshold=2.3,
                 repetition_penalty=1.15,
                 no_repeat_ngram_size=3,
                 condition_on_previous_text=False,
             )
-            collected = [_seg_to_dict(s) for s in segs_iter2 if (s.text or "").strip()]
+            collected = [_seg_to_dict(s) for s in segs_iter2 if _strip_music_symbols(s.text or "")]
             lang_code = lang_code or getattr(info2, "language", None) or ""
 
-        # Quét bù 100% các khoảng có giọng nói bị sót ở giữa/cuối đoạn
+        # Quét bù 100% các khoảng có giọng nói hoặc đoạn hát bị sót ở giữa/cuối đoạn
         covered = [(c["start"], c["end"]) for c in collected]
         gaps = _find_uncovered_speech(speech_spans, covered, duration)
         for g_st, g_en in gaps:
@@ -683,8 +718,8 @@ def _whisper_run(
                 initial_prompt=init_p,
                 vad_filter=False,
                 language=lang_code or None,
-                no_speech_threshold=0.90,
-                compression_ratio_threshold=2.2,
+                no_speech_threshold=0.95,
+                compression_ratio_threshold=2.3,
                 repetition_penalty=1.15,
                 no_repeat_ngram_size=3,
                 condition_on_previous_text=False,
@@ -692,7 +727,7 @@ def _whisper_run(
             if not lang_code:
                 lang_code = getattr(info_g, "language", None) or ""
             for gs in gap_iter:
-                if (gs.text or "").strip():
+                if _strip_music_symbols(gs.text or ""):
                     collected.append(_seg_to_dict(gs, offset=g_st))
 
     lang_label = VI_LANG_LABELS.get(lang_code, lang_code.upper() or None)
