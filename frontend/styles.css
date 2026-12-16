@@ -121,8 +121,13 @@ body.fx-off .lantern { animation: none; }
 .brand em { font-style: normal; color: var(--accent); }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .season-mark { font-size: 11px; font-weight: 500; color: var(--text-3); letter-spacing: .03em; margin-top: 2px; white-space: nowrap; }
-.brand-mark { width: 32px; height: 32px; color: var(--accent); transition: transform .4s cubic-bezier(.2,.8,.2,1); flex: 0 0 auto; }
-.brand:hover .brand-mark { transform: rotate(-6deg) scale(1.06); }
+.brand-mark { width: 38px; height: 38px; transition: transform .35s cubic-bezier(.2,.8,.2,1); flex: 0 0 auto; }
+.brand-logo {
+  display: block; object-fit: contain; padding: 3px; border-radius: 10px;
+  background: linear-gradient(180deg, #fffdf8, #f3ede2);
+  box-shadow: 0 0 0 1.5px hsl(42 90% 62% / .52), 0 6px 16px -6px hsl(0 0% 0% / .72);
+}
+.brand:hover .brand-mark { transform: rotate(-4deg) scale(1.06); }
 .topbar-right { display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; }
 .sys { display: flex; gap: 10px; font-size: 12px; color: var(--text-3); margin-right: 2px; white-space: nowrap; }
 .sys span { display: inline-flex; align-items: center; gap: 6px; }
@@ -703,12 +708,12 @@ input[type="range"] { accent-color: var(--accent); width: 120px; }
   display: flex; flex-direction: column; align-items: center; gap: 8px;
 }
 .author-crest {
-  width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center;
-  font-size: 21px; font-weight: 800; letter-spacing: -.02em; color: var(--accent-ink);
-  background: linear-gradient(135deg, hsl(44 98% 68%), var(--accent-2));
-  box-shadow: 0 10px 26px -8px hsl(40 95% 50% / .55);
+  width: 74px; height: 74px; padding: 6px; border-radius: 18px; display: grid; place-items: center;
+  background: linear-gradient(180deg, #fffdf8, #f3ede2);
+  box-shadow: 0 0 0 2px hsl(42 92% 62% / .55), 0 12px 28px -8px hsl(0 0% 0% / .65);
   margin-bottom: 4px;
 }
+.author-crest img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .author-kicker { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
 .author-name { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.02em; color: var(--text); }
 .author-bio { margin: 2px 0 8px; font-size: 13px; color: var(--text-2); line-height: 1.55; }
@@ -797,7 +802,7 @@ input[type="range"] { accent-color: var(--accent); width: 120px; }
 @media (max-width: 760px) {
   .topbar { padding: 14px 12px 10px; gap: 8px; }
   .brand { gap: 8px; font-size: 15.5px; }
-  .brand-mark { width: 28px; height: 28px; }
+  .brand-mark { width: 32px; height: 32px; }
   .season-mark { display: none; }
   .topbar-right { gap: 5px; }
   .topbar .btn { height: 34px; padding: 0 10px; font-size: 12px; gap: 5px; }

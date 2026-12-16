@@ -39,6 +39,8 @@ def deploy_static(api_url: str, space_repo: str = "dquan169/dichphim") -> str:
         CommitOperationAdd(path_in_repo="index.html", path_or_fileobj=str(fe / "index.html")),
         CommitOperationAdd(path_in_repo="styles.css", path_or_fileobj=str(fe / "styles.css")),
         CommitOperationAdd(path_in_repo="app.js", path_or_fileobj=str(fe / "app.js")),
+        CommitOperationAdd(path_in_repo="logo.png", path_or_fileobj=str(fe / "logo.png")),
+        CommitOperationAdd(path_in_repo="favicon.png", path_or_fileobj=str(fe / "favicon.png")),
         CommitOperationAdd(
             path_in_repo="backend.json",
             path_or_fileobj=io.BytesIO(json.dumps({"api": api_url}, indent=2).encode("utf-8")),

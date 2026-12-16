@@ -12,7 +12,7 @@ app_port: 7860
 Ứng dụng web dịch phim, video và livestream **trực tiếp theo thời gian thực** (phụ đề song ngữ + tách nhạc nền Demucs AI + kết hợp giọng thuyết minh Nam/Nữ/Tiếng AI ngay trong lúc xem + trộn âm lượng độc lập + tài khoản tuỳ chọn & lịch sử xem), hỗ trợ YouTube, Facebook, Bilibili, TikTok, Douyin, Twitch, TED, Archive.org và hơn 1.000 nền tảng được `yt-dlp` hỗ trợ.
 
 - **Tác giả**: Nguyễn Đình Quân
-- **Facebook**: [facebook.com/169](https://facebook.com/169)
+- **Facebook**: [Facebook.com/dquan169](https://facebook.com/dquan169)
 
 ## Tính năng chính
 
