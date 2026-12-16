@@ -153,7 +153,7 @@ def _run_tunnel(provider: str, last_synced: list[str | None]) -> bool:
 
 def main() -> None:
     last_synced: list[str | None] = [None]
-    providers = ["lhr", "cf"]
+    providers = ["cf", "lhr"]
     idx = 0
     while True:
         prov = providers[idx % len(providers)]
