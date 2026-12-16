@@ -1018,15 +1018,9 @@
         return null;
       }
     }
-    if (!mediaElSource && !usingNativeHls && !isYtMode() && audioCtx) {
-      try {
-        mediaElSource = audioCtx.createMediaElementSource(el.video);
-        mediaElSource.connect(origGain);
-        mediaTapReady = true;
-      } catch {
-        mediaTapReady = false;
-      }
-    }
+    // KHÔNG gắn createMediaElementSource(el.video) để tránh trình duyệt đóng băng đồng hồ <video> ở 0:00 khi AudioContext tạm treo.
+    // Desktop/Android (hls.js) điều chỉnh âm lượng gốc trực tiếp qua el.video.volume; iOS Safari (Native HLS) dùng kênh bg_*.mp3 qua origGain.
+    mediaTapReady = false;
     if (fromGesture && audioCtx && audioCtx.state === "suspended") {
       audioCtx.resume().then(() => { updateAudioUnlockBanner(); syncDualAudio(true); }).catch(() => {});
     }
@@ -1039,7 +1033,7 @@
     const voiceOff = Boolean(job && job.options && job.options.voice === "off");
     const oGain = (origMuted ? 0 : effectiveOrigVol()) / 100;
     const dGain = (dubMuted || voiceOff ? 0 : effectiveDubVol()) / 100;
-    const vidScale = isYtMode() ? 1 : ((!usingNativeHls && el.video.muted) ? 0 : (usingNativeHls ? 1 : el.video.volume));
+    const vidScale = isYtMode() ? 1 : ((!usingNativeHls && el.video.muted) ? 0 : (usingNativeHls ? 1 : 1));
 
     if (audioCtx && origGain && dubGain && masterScale) {
       const now = audioCtx.currentTime;
@@ -1053,8 +1047,11 @@
         if (ytVol <= 0) ytPlayer.mute();
         else { ytPlayer.unMute(); ytPlayer.setVolume(ytVol); }
       } catch { /* ignore */ }
-    } else if (!mediaTapReady && !usingNativeHls) {
-      try { el.video.volume = Math.max(0, Math.min(1, oGain)); } catch { /* iOS read-only */ }
+    } else if (!usingNativeHls) {
+      try {
+        el.video.volume = Math.max(0, Math.min(1, oGain));
+        el.video.muted = origMuted || oGain <= 0.001;
+      } catch { /* iOS read-only */ }
     }
   }
 
@@ -1382,11 +1379,32 @@
           dub_style: job.options.dub_style || settings.dub_style,
           current_time: started ? getPlayerTime() : 0,
         };
-        const res = await fetch(api(`/api/jobs/${reqJobId}/voice`), {
-          method: "POST",
-          headers: authHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify(payload),
-        });
+        const postVoice = async () => {
+          const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const tid = ctl ? setTimeout(() => ctl.abort(), 9000) : null;
+          try {
+            return await fetch(api(`/api/jobs/${reqJobId}/voice`), {
+              method: "POST",
+              headers: authHeaders({ "Content-Type": "application/json" }),
+              body: JSON.stringify(payload),
+              signal: ctl ? ctl.signal : undefined,
+            });
+          } finally {
+            if (tid) clearTimeout(tid);
+          }
+        };
+        let res;
+        try {
+          res = await postVoice();
+          if (res.status >= 502 && res.status <= 504) throw new Error(`HTTP ${res.status}`);
+        } catch (firstErr) {
+          if (location.hostname.endsWith(".hf.space")) {
+            await resolveApiBase(true);
+            res = await postVoice();
+          } else {
+            throw firstErr;
+          }
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const d = await res.json();
         if (!job || job.id !== reqJobId || seq !== voiceReqSeq) return;
@@ -1816,8 +1834,11 @@
         }
         return;
       }
+      if (res.status >= 502 && res.status <= 504) throw new Error(`HTTP ${res.status}`);
       if (res.ok) update(await res.json());
-    } catch { /* thử lại ở chu kỳ kế tiếp */ } finally {
+    } catch {
+      if (location.hostname.endsWith(".hf.space")) resolveApiBase(true).catch(() => {});
+    } finally {
       pollInFlight = false;
     }
     if (job && job.id === reqJobId && (["resolving", "processing"].includes(job.status) || job.redubbing)) {
@@ -2383,15 +2404,22 @@
   }
 
   el.playBtn.addEventListener("click", () => {
+    clearTimeout(playerReadyTimer);
+    hideStatus();
     ensureAudioContext(true);
     if (usingNativeHls && job && (!el.video.src || el.video.readyState === 0)) {
       el.video.src = api(job.playlist);
       el.video.load();
     }
     applyPendingSeekIfReady();
-    playMedia().then(() => { hideStatus(); syncWatchingClass(); syncDualAudio(true); }).catch(() => {
-      // Nếu trình duyệt vẫn chặn play có tiếng, ẩn lớp phủ để người dùng bấm trực tiếp nút Play trên thanh video
-      hideStatus();
+    playMedia().then(() => { syncWatchingClass(); syncDualAudio(true); }).catch(() => {
+      // Thử phát ở chế độ tắt tiếng gốc tạm thời nếu trình duyệt chặn autoplay, vẫn giữ tiếng thuyết minh WebAudio
+      if (!isYtMode() && !usingNativeHls) {
+        try {
+          el.video.muted = true;
+          el.video.play().then(() => { syncWatchingClass(); syncDualAudio(true); }).catch(() => {});
+        } catch { /* người dùng bấm nút Play trực tiếp trên thanh video */ }
+      }
     });
   });
   el.resumeJobBtn.addEventListener("click", () => {
