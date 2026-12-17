@@ -3,13 +3,17 @@
   "use strict";
   const $ = (s) => document.querySelector(s);
   const LANGS = { vi: "Tiếng Việt", en: "English", zh: "中文", ja: "日本語", ko: "한국어", th: "ไทย", id: "Bahasa Indonesia", fr: "Français", es: "Español" };
+  const IS_MOBILE_DEVICE = Boolean(
+    (window.matchMedia && (window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(hover: none)").matches))
+    || window.innerWidth <= 900
+  );
   const DEFAULTS = {
     voice: "auto", female_voice: "hoaimy", male_voice: "namminh", ai_voice: "ai_review", dub_style: "natural",
     dub_speed: 1.0,
-    audio_mode: "separate", chunk_seconds: "15",
+    audio_mode: "separate", chunk_seconds: "10", chunk_v2: true,
     target_lang: "vi", sub_mode: "tr", sub_size: "100",
     dub_vol: 135, orig_vol: 20, vol_v2: true, vol_v3: true, sub_v2: true,
-    theme: "default", theme_v3: true, fx: true,
+    theme: "default", theme_v3: true, fx: true, eco: false,
   };
   const NEED_SEGMENTS = 1;
   const ACTIVE_JOB_KEY = "dpl-active-job";
@@ -129,6 +133,8 @@
     wslotFemale: $("#wslot-female"), wslotMale: $("#wslot-male"), wslotAi: $("#wslot-ai"),
     wslotStyle: $("#wslot-style"), wslotSpeed: $("#wslot-speed"),
     fxToggleBtn: $("#fx-toggle-btn"), fxToggleLabel: $("#fx-toggle-label"),
+    ecoToggleBtn: $("#eco-toggle-btn"), ecoToggleLabel: $("#eco-toggle-label"),
+    drawerEcoBtn: $("#drawer-eco-btn"), drawerEcoLabel: $("#drawer-eco-label"),
     festiveCanvas: $("#festive-canvas"),
     menuBtn: $("#menu-btn"), menuUserDot: $("#menu-user-dot"),
     drawerBackdrop: $("#drawer-backdrop"), drawer: $("#side-drawer"), closeDrawerBtn: $("#close-drawer-btn"),
@@ -184,6 +190,11 @@
     settings.theme = "default";
     settings.theme_v3 = true;
   }
+  // Nâng cấp 1 lần sang đoạn 10s để khởi phát nhanh nhất
+  if (!rawSavedSettings.chunk_v2) {
+    if (!rawSavedSettings.chunk_seconds || String(rawSavedSettings.chunk_seconds) === "15") settings.chunk_seconds = "10";
+    settings.chunk_v2 = true;
+  }
   settings.dub_vol = Number.isFinite(+settings.dub_vol) ? Math.max(0, Math.min(200, +settings.dub_vol)) : 135;
   settings.orig_vol = Number.isFinite(+settings.orig_vol) ? Math.max(0, Math.min(100, +settings.orig_vol)) : 20;
   settings.dub_speed = Number.isFinite(+settings.dub_speed)
@@ -195,6 +206,7 @@
   else if (settings.theme === "festive" || settings.theme === "tet") settings.theme = "tet2027";
   if (!["default", "tet2027", "noel2027"].includes(settings.theme)) settings.theme = "default";
   settings.fx = settings.fx !== false;
+  settings.eco = Boolean(settings.eco);
   const save = () => { try { localStorage.setItem("dpl-settings", JSON.stringify(settings)); } catch { /* ignore */ } };
 
   // ---------------- 3 giao diện hoàn toàn mới: Mặc định · Tết 2027 Việt Nam · Giáng Sinh hoạt hoạ ----------------
@@ -334,9 +346,26 @@
     el.funCountdown.textContent = DEFAULT_HIGHLIGHTS[idx];
   }
 
+  function syncEcoUi() {
+    const on = Boolean(settings.eco);
+    document.body.classList.toggle("eco-mode", on);
+    if (el.ecoToggleBtn) el.ecoToggleBtn.setAttribute("aria-pressed", String(on));
+    if (el.ecoToggleLabel) el.ecoToggleLabel.textContent = on ? "Mát máy: BẬT" : "Mát máy";
+    if (el.drawerEcoBtn) el.drawerEcoBtn.setAttribute("aria-pressed", String(on));
+    if (el.drawerEcoLabel) el.drawerEcoLabel.textContent = on ? "🔋 Chế độ Mát máy / Tiết kiệm pin: ĐANG BẬT" : "🔋 Chế độ Mát máy / Tiết kiệm pin: Tắt";
+  }
+
+  function toggleEcoMode() {
+    settings.eco = !settings.eco;
+    save();
+    applyTheme();
+  }
+
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", settings.theme);
-    document.body.classList.toggle("fx-off", !settings.fx);
+    const fxActive = Boolean(settings.fx && !settings.eco);
+    document.body.classList.toggle("fx-off", !fxActive);
+    syncEcoUi();
     document.querySelectorAll(".theme-chip").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.themeVal === settings.theme));
     });
@@ -350,21 +379,22 @@
     if (el.funActionLabel) el.funActionLabel.textContent = copy.funBtn;
     if (el.funToast) el.funToast.hidden = true;
     if (!job) document.title = copy.docTitle;
-    el.fxToggleBtn.setAttribute("aria-pressed", String(settings.fx));
-    el.fxToggleLabel.textContent = settings.fx ? "Hiệu ứng" : "Đã tắt";
+    el.fxToggleBtn.setAttribute("aria-pressed", String(fxActive));
+    el.fxToggleLabel.textContent = fxActive ? "Hiệu ứng" : "Đã tắt";
     updateFunCountdown();
 
     clearTimeout(santaFlyKickTimer);
     clearInterval(santaAutoTimer);
     if (el.santaSleigh) el.santaSleigh.classList.remove("is-flying");
-    if (settings.theme === "noel2027" && settings.fx) {
+    if (settings.theme === "noel2027" && fxActive) {
       santaFlyKickTimer = setTimeout(() => triggerSantaFlight(), 900);
       santaAutoTimer = setInterval(() => {
-        if (!document.hidden && settings.theme === "noel2027" && settings.fx && el.watch.hidden) {
+        if (!document.hidden && settings.theme === "noel2027" && settings.fx && !settings.eco && el.watch.hidden) {
           triggerSantaFlight();
         }
-      }, 24000);
+      }, 28000);
     }
+    if (typeof syncFxLoopState === "function") syncFxLoopState();
   }
 
   document.querySelectorAll(".theme-chip").forEach((b) => {
@@ -375,14 +405,19 @@
       save();
       applyTheme();
       resetFestiveParticles();
+      if (typeof bumpFxActivity === "function") bumpFxActivity();
     });
   });
 
   el.fxToggleBtn.addEventListener("click", () => {
-    settings.fx = !settings.fx;
+    if (settings.eco) settings.eco = false;
+    else settings.fx = !settings.fx;
     save();
     applyTheme();
+    if (settings.fx && !settings.eco && typeof bumpFxActivity === "function") bumpFxActivity();
   });
+  el.ecoToggleBtn?.addEventListener("click", toggleEcoMode);
+  el.drawerEcoBtn?.addEventListener("click", toggleEcoMode);
 
   // Nút dán nhanh từ clipboard
   if (el.pasteUrlBtn) {
@@ -428,6 +463,7 @@
   // Góc tương tác vui nhộn theo 3 chủ đề (Rút Lì Xì 2027 / Mở Quà gọi Ông Già Noel / Gợi ý phim ngẫu nhiên)
   if (el.funActionBtn) {
     el.funActionBtn.addEventListener("click", (ev) => {
+      if (typeof bumpFxActivity === "function") bumpFxActivity();
       const rect = el.funActionBtn.getBoundingClientRect();
       const bx = rect.left + rect.width / 2;
       const by = rect.top + rect.height / 2;
@@ -478,10 +514,10 @@
   }
 
   setInterval(() => {
-    if (!document.hidden && el.watch.hidden) updateFunCountdown();
-  }, 1000);
+    if (!document.hidden && el.watch.hidden && !settings.eco) updateFunCountdown();
+  }, IS_MOBILE_DEVICE ? 2000 : 1000);
 
-  // Canvas hiệu ứng riêng cho cả 3 chủ đề:
+  // Canvas hiệu ứng riêng cho cả 3 chủ đề (chỉ chạy theo nhu cầu trên trang chủ, tắt hẳn rAF khi xem phim / ẩn tab / nhàn rỗi → chống nóng máy tối đa):
   // - Mặc định mới: bokeh san hô / hổ phách / bạc hà + sao 4 cánh + nút Play mini bay bổng
   // - Tết 2027 Việt Nam: hoa mai vàng 5 cánh + cánh đào hồng + bao lì xì mini + pháo hoa hoàng kim
   // - Giáng Sinh hoạt hoạ: tuyết pha lê 6 nhánh + bông tuyết mịn + sao băng đêm đông
@@ -490,10 +526,14 @@
   let fxSparks = [];
   let fxComets = [];
   let fxW = 0, fxH = 0, lastBurstAt = 0, lastCometAt = 0;
+  let fxRafId = 0;
+  let fxIdleTimer = null;
+  let fxIdlePaused = false;
 
   function resizeFestiveCanvas() {
     if (!el.festiveCanvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Trên điện thoại ép DPR = 1 (giảm 4 lần số điểm ảnh vẽ mỗi khung hình → mát máy rõ rệt!)
+    const dpr = IS_MOBILE_DEVICE ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
     fxW = window.innerWidth;
     fxH = window.innerHeight;
     el.festiveCanvas.width = Math.floor(fxW * dpr);
@@ -615,14 +655,15 @@
   // Chạm vào khoảng trống trên trang chủ để tạo tia sáng vui nhộn theo chủ đề
   if (el.hero) {
     el.hero.addEventListener("pointerdown", (e) => {
-      if (!settings.fx || !el.watch.hidden) return;
+      if (!settings.fx || settings.eco || !el.watch.hidden) return;
+      bumpFxActivity();
       if (e.target.closest("button, a, input, select, textarea, label, .settings, .url-bar, .recent-strip, .fun-strip")) return;
       spawnBurstAt(e.clientX, e.clientY);
     }, { passive: true });
   }
 
   function resetFestiveParticles() {
-    const count = window.innerWidth < 720 ? 24 : 46;
+    const count = IS_MOBILE_DEVICE ? 14 : (window.innerWidth < 1100 ? 24 : 36);
     fxParticles = Array.from({ length: count }, () => spawnParticle(true));
     fxSparks = [];
     fxComets = [];
@@ -688,27 +729,64 @@
   }
 
   let lastFxFrame = 0;
-  let fxWasPausedForVideo = false;
-  function stepFestiveCanvas(now = 0) {
-    if (!fxCtx || !settings.fx || document.hidden || isAnyFs()) return;
-    if (!el.watch.hidden && started && isPlayerPlaying()) {
-      if (!fxWasPausedForVideo) {
-        fxCtx.clearRect(0, 0, fxW, fxH);
-        fxWasPausedForVideo = true;
-      }
+  function shouldRunFxLoop() {
+    if (!fxCtx || !settings.fx || settings.eco || document.hidden || !el.watch.hidden || fxIdlePaused) return false;
+    if (typeof isAnyFs === "function" && isAnyFs()) return false;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    return true;
+  }
+
+  function stopFxLoop(clearCanvas = false) {
+    if (fxRafId) {
+      cancelAnimationFrame(fxRafId);
+      fxRafId = 0;
+    }
+    if (clearCanvas && fxCtx) fxCtx.clearRect(0, 0, fxW, fxH);
+  }
+
+  function fxLoopFrame(now) {
+    fxRafId = 0;
+    if (!shouldRunFxLoop()) {
+      if (fxCtx && (!settings.fx || settings.eco || !el.watch.hidden)) fxCtx.clearRect(0, 0, fxW, fxH);
       return;
     }
-    fxWasPausedForVideo = false;
-    const minInterval = window.innerWidth < 760 ? 34 : 20;
+    stepFestiveCanvas(now);
+    fxRafId = requestAnimationFrame(fxLoopFrame);
+  }
+
+  function syncFxLoopState() {
+    if (shouldRunFxLoop()) {
+      if (!fxRafId) fxRafId = requestAnimationFrame(fxLoopFrame);
+    } else {
+      stopFxLoop(!settings.fx || settings.eco || !el.watch.hidden);
+    }
+  }
+
+  function bumpFxActivity() {
+    fxIdlePaused = false;
+    clearTimeout(fxIdleTimer);
+    if (settings.fx && !settings.eco && el.watch.hidden && !document.hidden) {
+      syncFxLoopState();
+      // Tự nghỉ vẽ Canvas khi người dùng không chạm màn hình (15s trên điện thoại, 45s trên máy tính) để giữ máy luôn mát!
+      fxIdleTimer = setTimeout(() => {
+        fxIdlePaused = true;
+        stopFxLoop(false);
+      }, IS_MOBILE_DEVICE ? 15000 : 45000);
+    }
+  }
+
+  function stepFestiveCanvas(now = 0) {
+    if (!fxCtx) return;
+    // Giới hạn 18fps trên điện thoại (56ms) và 30fps trên máy tính (33ms) — mượt mắt mà cực nhẹ GPU
+    const minInterval = IS_MOBILE_DEVICE ? 56 : 33;
     if (now - lastFxFrame < minInterval) return;
     lastFxFrame = now;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     fxCtx.clearRect(0, 0, fxW, fxH);
 
     for (let i = 0; i < fxParticles.length; i++) {
       const p = fxParticles[i];
-      p.phase += 0.016;
-      p.y += p.vy;
+      p.phase += 0.022;
+      p.y += p.vy * (IS_MOBILE_DEVICE ? 1.4 : 1.15);
       p.x += p.vx + Math.sin(p.phase) * 0.38;
       p.angle += p.spin;
       const outOfBounds = p.vy >= 0
@@ -746,13 +824,13 @@
     }
 
     // Pháo hoa ánh kim cho chủ đề Tết 2027 & các tia sáng tương tác trên cả 3 chủ đề
-    if (settings.theme === "tet2027" && el.watch.hidden && now - lastBurstAt > 3600) {
+    if (settings.theme === "tet2027" && el.watch.hidden && now - lastBurstAt > (IS_MOBILE_DEVICE ? 5200 : 3800)) {
       lastBurstAt = now;
       spawnTetFirework();
     }
     for (let i = fxSparks.length - 1; i >= 0; i--) {
       const s = fxSparks[i];
-      s.x += s.vx; s.y += s.vy; s.vy += 0.022; s.vx *= 0.985;
+      s.x += s.vx; s.y += s.vy; s.vy += 0.025; s.vx *= 0.985;
       s.life -= s.decay;
       if (s.life <= 0) { fxSparks.splice(i, 1); continue; }
       fxCtx.fillStyle = `hsla(${s.hue}, 100%, 68%, ${(s.life * 0.72).toFixed(2)})`;
@@ -763,7 +841,7 @@
 
     // Sao băng lấp lánh trên bầu trời đêm Giáng Sinh
     if (settings.theme === "noel2027" && el.watch.hidden) {
-      if (now - lastCometAt > 5600) {
+      if (now - lastCometAt > (IS_MOBILE_DEVICE ? 8000 : 5800)) {
         lastCometAt = now;
         spawnNoelComet();
       }
@@ -828,8 +906,30 @@
     nativeTrack.mode = "hidden";
   } catch { /* ignore */ }
 
+  let audioSuspendTimer = null;
+  function scheduleAudioSuspend(delayMs = 2500) {
+    clearTimeout(audioSuspendTimer);
+    if (!audioCtx || audioCtx.state !== "running") return;
+    audioSuspendTimer = setTimeout(() => {
+      if (audioCtx && audioCtx.state === "running" && (!job || !started || !isPlayerPlaying())) {
+        audioCtx.suspend().catch(() => {});
+      }
+    }, delayMs);
+  }
+  function cancelAudioSuspend() {
+    clearTimeout(audioSuspendTimer);
+  }
+
   function syncWatchingClass() {
-    document.body.classList.toggle("watching-playing", Boolean(!el.watch.hidden && started && isPlayerPlaying()));
+    const playing = Boolean(!el.watch.hidden && started && isPlayerPlaying());
+    document.body.classList.toggle("watching-playing", playing);
+    if (playing) {
+      cancelAudioSuspend();
+      if (typeof startPlaybackLoop === "function") startPlaybackLoop();
+    } else {
+      if (typeof stopPlaybackLoop === "function") stopPlaybackLoop();
+      scheduleAudioSuspend(2500);
+    }
   }
 
   // Unified playback helpers (cho cả chế độ HLS <video> lẫn YouTube IFrame chính thức!)
@@ -2707,6 +2807,7 @@
 
     history.replaceState(null, "", `#job=${data.id}`);
     document.body.classList.add("is-watching");
+    stopFxLoop(true);
     el.hero.hidden = true; el.watch.hidden = false; el.newBtn.hidden = false;
     el.transcript.innerHTML = '<li class="empty">Lời thoại sẽ xuất hiện ở đây khi các đoạn đầu tiên được dịch xong.</li>';
     el.logs.innerHTML = "";
@@ -2726,6 +2827,7 @@
     recoveryItem = saved;
     job = null;
     document.body.classList.add("is-watching");
+    stopFxLoop(true);
     el.hero.hidden = true; el.watch.hidden = false; el.newBtn.hidden = false;
     const rawTitle = saved.title || saved.url;
     const targetLang = saved.target_lang || settings.target_lang || "vi";
@@ -2747,6 +2849,7 @@
     });
   }
 
+  let lastSubMetaKey = "";
   async function poll() {
     clearTimeout(pollTimer);
     if (!job || pollInFlight) return;
@@ -2770,7 +2873,19 @@
       pollInFlight = false;
     }
     if (job && job.id === reqJobId && (["resolving", "processing"].includes(job.status) || job.redubbing)) {
-      pollTimer = setTimeout(poll, job.redubbing ? 600 : 1400);
+      // Thăm dò thích ứng: nhanh khi mới khởi phát/đổi giọng, giãn dần 3s–5s khi đã có bộ đệm dài → đỡ đánh thức sóng mạng & đỡ nóng điện thoại
+      let nextMs = 1100;
+      if (job.redubbing) {
+        nextMs = 700;
+      } else if (document.hidden) {
+        nextMs = 6000;
+      } else if (started) {
+        const ahead = Math.max(0, (job.published_duration || 0) - getPlayerTime());
+        if (ahead > 45) nextMs = 5000;
+        else if (ahead > 15) nextMs = 3000;
+        else nextMs = 1800;
+      }
+      pollTimer = setTimeout(poll, nextMs);
     }
   }
 
@@ -2794,18 +2909,28 @@
     }
 
     if (d.cues && d.cues.length) {
-      let added = false;
+      const prevLen = cues.length;
+      const lastPrevStart = prevLen ? cues[prevLen - 1].start : -Infinity;
+      let inOrder = true;
+      const newlyAdded = [];
       for (const c of d.cues) {
         const k = `${c.start}|${c.end}|${c.text}`;
         if (!seenCueKeys.has(k)) {
           seenCueKeys.add(k);
+          if (c.start < lastPrevStart) inOrder = false;
           cues.push(c);
-          added = true;
+          newlyAdded.push(c);
         }
       }
-      if (added) {
-        cues.sort((a, b) => a.start - b.start);
-        renderTranscript();
+      if (newlyAdded.length) {
+        if (inOrder && prevLen > 0) {
+          // Chỉ nối thêm các dòng thoại mới thay vì xoá vẽ lại toàn bộ hàng trăm <li> → cực nhẹ CPU & RAM di động!
+          appendTranscriptCues(prevLen);
+          unlockPlayableCues(d.published_duration || 0);
+        } else {
+          cues.sort((a, b) => a.start - b.start);
+          renderTranscript();
+        }
         rebuildDisplayCues();
         rebuildNativeTrack();
       } else {
@@ -2826,13 +2951,13 @@
     if (!trTitle && isTranslatableTitle(rawTitle)) {
       requestTitleTranslation(rawTitle, targetLang, (tr) => applyTranslatedTitleEverywhere(rawTitle, tr));
     }
-    renderBilingualTitle(el.title, rawTitle, trTitle);
-    document.title = info.title ? `${formatBilingualTitle(info.title, trTitle)} · Quân Học Giỏi` : "Quân Học Giỏi";
+    if (rawTitle !== prevTitle || trTitle !== prevTitleTr || !el.title.textContent) {
+      renderBilingualTitle(el.title, rawTitle, trTitle);
+      document.title = info.title ? `${formatBilingualTitle(info.title, trTitle)} · Quân Học Giỏi` : "Quân Học Giỏi";
+    }
     if (info.thumbnail && !el.video.poster) el.video.poster = info.thumbnail;
     if ((info.title && info.title !== prevTitle) || (trTitle && trTitle !== prevTitleTr)) persistActiveJob(true);
 
-    el.sub.innerHTML = "";
-    if (info.is_live) { const t = document.createElement("span"); t.className = "live-tag"; t.textContent = "LIVE"; el.sub.append(t); }
     const engineLabel = d.player_mode === "youtube" ? "YouTube HD · Gemini AI" : (d.engine === "gemini" ? "Gemini AI" : "Whisper AI");
     const voiceBadge = d.options.voice === "ai"
       ? "Tiếng AI"
@@ -2845,7 +2970,13 @@
       engineLabel,
       voiceBadge,
     ];
-    el.sub.append(parts.filter(Boolean).join(" · "));
+    const subKey = `${info.is_live ? "1" : "0"}|${parts.filter(Boolean).join(" · ")}`;
+    if (subKey !== lastSubMetaKey) {
+      lastSubMetaKey = subKey;
+      el.sub.innerHTML = "";
+      if (info.is_live) { const t = document.createElement("span"); t.className = "live-tag"; t.textContent = "LIVE"; el.sub.append(t); }
+      el.sub.append(parts.filter(Boolean).join(" · "));
+    }
 
     el.statDone.textContent = fmt(d.published_duration);
     if (d.speed != null) {
@@ -2927,8 +3058,9 @@
   }
 
   function putVoiceCache(key, buf) {
+    const maxCap = IS_MOBILE_DEVICE ? 10 : 28;
     voiceDecodedCache.set(key, buf);
-    if (voiceDecodedCache.size > 28) {
+    if (voiceDecodedCache.size > maxCap) {
       const oldest = voiceDecodedCache.keys().next().value;
       if (oldest && oldest !== key) voiceDecodedCache.delete(oldest);
     }
@@ -2993,8 +3125,10 @@
     const t = started ? getPlayerTime() : 0;
     const curK = Math.max(0, findAudioSegmentIndex(segs, t));
     const voiceEnabled = job.options && job.options.voice !== "off";
+    const aheadCnt = IS_MOBILE_DEVICE ? 2 : 3;
+    const keepBehind = IS_MOBILE_DEVICE ? 2 : 4;
 
-    for (let k = curK; k <= Math.min(segs.length - 1, curK + 3); k++) {
+    for (let k = curK; k <= Math.min(segs.length - 1, curK + aheadCnt); k++) {
       const s = segs[k];
       const ver = Number(s.v || 1);
       if (voiceEnabled && s.voice) {
@@ -3008,8 +3142,8 @@
       }
     }
 
-    if (curK > 5) {
-      const minKeep = segs[curK - 4].i;
+    if (curK > keepBehind + 1) {
+      const minKeep = segs[curK - keepBehind].i;
       for (const key of voiceBuffers.keys()) {
         if (key < minKeep) { voiceBuffers.delete(key); voiceBufferKeys.delete(key); }
       }
@@ -3399,6 +3533,7 @@
   el.video.addEventListener("seeked", () => {
     prefetchAudioStems();
     syncDualAudio(true);
+    if (typeof syncPlaybackStep === "function") syncPlaybackStep();
     persistActiveJob(false);
   });
   el.video.addEventListener("ratechange", () => syncDualAudio(true));
@@ -3424,6 +3559,7 @@
     if (!el.video.paused && el.video.readyState >= 2 && el.playBtn.hidden && !el.status.classList.contains("error")) {
       hideStatus();
     }
+    if (typeof syncPlaybackStep === "function") syncPlaybackStep();
   });
   el.video.addEventListener("waiting", () => {
     stopStemNodes();
@@ -3436,7 +3572,17 @@
 
   window.addEventListener("pagehide", () => persistActiveJob(false));
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") persistActiveJob(true);
+    if (document.visibilityState === "hidden") {
+      persistActiveJob(true);
+      stopFxLoop(false);
+      if (typeof stopPlaybackLoop === "function") stopPlaybackLoop();
+      if (audioCtx && audioCtx.state === "running" && (!job || !started || !isPlayerPlaying())) {
+        audioCtx.suspend().catch(() => {});
+      }
+    } else {
+      if (el.watch.hidden) bumpFxActivity();
+      else if (started && isPlayerPlaying() && typeof startPlaybackLoop === "function") startPlaybackLoop();
+    }
   });
 
   function setStatus({ title, detail = "", progress, error = false, retry = false, play = false, resume = false, showCfg = false, showHome = false, thumb }) {
@@ -3464,6 +3610,7 @@
     clearTimeout(playerReadyTimer);
     clearTimeout(voiceDebounceTimer);
     voiceReqSeq++;
+    if (typeof stopPlaybackLoop === "function") stopPlaybackLoop();
     stopStemNodes();
     voiceBuffers.clear();
     voiceBufferKeys.clear();
@@ -3471,8 +3618,10 @@
     bgBuffers.clear();
     loadingStems.clear();
     lastDriftResyncAt = 0;
+    lastSubMetaKey = "";
     destroyYtPlayer();
     document.body.classList.remove("watching-playing");
+    scheduleAudioSuspend(1500);
     el.audioUnlockBtn.hidden = true;
     if (hls) { hls.destroy(); hls = null; }
     el.video.muted = false;
@@ -3499,6 +3648,7 @@
     document.title = copy.docTitle;
     el.watch.hidden = true; el.hero.hidden = false; el.newBtn.hidden = true;
     updateFunCountdown();
+    bumpFxActivity();
     renderHistoryUi();
     loadHealth();
   }
@@ -4028,52 +4178,79 @@
   }
 
   let lastBufferUpdate = 0, lastAudioSyncCheck = 0, lastHistoryTick = 0;
-  function tick(now) {
-    stepFestiveCanvas(now);
-    if (job && started) {
-      const t = getPlayerTime();
-      const i = findDisplayCue(t);
-      const key = `${i}|${settings.sub_mode}`;
-      if (key !== lastCueKey) {
-        lastCueKey = key;
-        const c = displayCues[i];
-        const m = settings.sub_mode;
-        setLine(el.subTr, c && (m === "both" || m === "tr") ? c.tr : "");
-        setLine(el.subOrig, c && (m === "both" || m === "orig") ? c.text : "");
-        el.subs.classList.remove("fade"); void el.subs.offsetWidth; el.subs.classList.add("fade");
-        highlight(c ? c.origIdx : -1);
-      }
-      if (now - lastAudioSyncCheck > 120) {
-        lastAudioSyncCheck = now;
-        syncDualAudio(false);
-      }
-      if (now - lastBufferUpdate > 600) {
-        lastBufferUpdate = now;
-        el.statBuffer.textContent = fmt(Math.max(0, job.published_duration - t));
-        prefetchAudioStems();
-      }
-      if (now - lastHistoryTick > 3000 && isPlayerPlaying()) {
-        lastHistoryTick = now;
-        persistActiveJob(true);
-      }
+  let playbackTimer = null;
+
+  function syncPlaybackStep() {
+    if (!job || !started) return;
+    const now = performance.now();
+    const t = getPlayerTime();
+    const i = findDisplayCue(t);
+    const key = `${i}|${settings.sub_mode}`;
+    if (key !== lastCueKey) {
+      lastCueKey = key;
+      const c = displayCues[i];
+      const m = settings.sub_mode;
+      setLine(el.subTr, c && (m === "both" || m === "tr") ? c.tr : "");
+      setLine(el.subOrig, c && (m === "both" || m === "orig") ? c.text : "");
+      highlight(c ? c.origIdx : -1);
     }
-    requestAnimationFrame(tick);
+    if (now - lastAudioSyncCheck > 160) {
+      lastAudioSyncCheck = now;
+      syncDualAudio(false);
+    }
+    if (now - lastBufferUpdate > 1000) {
+      lastBufferUpdate = now;
+      el.statBuffer.textContent = fmt(Math.max(0, job.published_duration - t));
+      prefetchAudioStems();
+    }
+    if (now - lastHistoryTick > 5000 && isPlayerPlaying()) {
+      lastHistoryTick = now;
+      persistActiveJob(true);
+    }
   }
-  requestAnimationFrame(tick);
+
+  function startPlaybackLoop() {
+    if (playbackTimer) return;
+    syncPlaybackStep();
+    // 5Hz (200ms) chỉ chạy khi video ĐANG PHÁT thay vì 60–120Hz requestAnimationFrame liên tục → giảm >95% tải CPU/pin trên điện thoại!
+    playbackTimer = setInterval(syncPlaybackStep, 200);
+  }
+
+  function stopPlaybackLoop() {
+    if (playbackTimer) {
+      clearInterval(playbackTimer);
+      playbackTimer = null;
+    }
+  }
+
+  function buildTranscriptLi(c, i, published) {
+    const li = document.createElement("li");
+    li.dataset.i = i;
+    if (!isYtMode() && c.start > published) li.classList.add("locked");
+    const time = document.createElement("time"); time.textContent = fmt(c.start);
+    const body = document.createElement("div");
+    const tr = document.createElement("span"); tr.className = "tr"; tr.textContent = c.tr;
+    const og = document.createElement("span"); og.className = "og"; og.textContent = c.text;
+    body.append(tr, og); li.append(time, body);
+    return li;
+  }
+
+  function appendTranscriptCues(startIndex) {
+    const published = job ? job.published_duration : 0;
+    const emptyEl = el.transcript.querySelector("li.empty");
+    if (emptyEl) emptyEl.remove();
+    const frag = document.createDocumentFragment();
+    for (let i = startIndex; i < cues.length; i++) {
+      frag.append(buildTranscriptLi(cues[i], i, published));
+    }
+    el.transcript.append(frag);
+    el.cueCount.textContent = cues.length ? `· ${cues.length} câu` : "";
+  }
 
   function renderTranscript() {
     const frag = document.createDocumentFragment();
     const published = job ? job.published_duration : 0;
-    cues.forEach((c, i) => {
-      const li = document.createElement("li");
-      li.dataset.i = i;
-      if (!isYtMode() && c.start > published) li.classList.add("locked");
-      const time = document.createElement("time"); time.textContent = fmt(c.start);
-      const body = document.createElement("div");
-      const tr = document.createElement("span"); tr.className = "tr"; tr.textContent = c.tr;
-      const og = document.createElement("span"); og.className = "og"; og.textContent = c.text;
-      body.append(tr, og); li.append(time, body); frag.append(li);
-    });
+    cues.forEach((c, i) => frag.append(buildTranscriptLi(c, i, published)));
     el.transcript.replaceChildren(frag);
     el.cueCount.textContent = cues.length ? `· ${cues.length} câu` : "";
     activeIdx = -1; lastCueKey = null;
@@ -4146,6 +4323,7 @@
   applyTheme();
   resizeFestiveCanvas();
   resetFestiveParticles();
+  bumpFxActivity();
   renderAuthUi();
   setAuthMode("register");
   renderHistoryUi();

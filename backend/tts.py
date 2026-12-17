@@ -15,8 +15,8 @@ from . import media
 log = logging.getLogger("dichphim.tts")
 SR = media.SR
 
-# Cho phép 4 kết nối WebSocket song song tới Bing TTS để lồng tiếng & đổi giọng trực tiếp nhanh gấp đôi
-_WS_SEM = asyncio.Semaphore(4)
+# Cho phép 8 kết nối WebSocket song song tới Bing TTS để lồng tiếng & đổi giọng trực tiếp siêu tốc
+_WS_SEM = asyncio.Semaphore(8)
 _PREVIEW_CACHE: dict[tuple[str, str, float], bytes] = {}
 GTTS_MARKER = "__gtts__"
 
@@ -448,15 +448,13 @@ async def preview_mp3(preset_id: str, dub_style: str = "natural", dub_speed: flo
     rate = int(max(-35, min(60, preset["base_rate"] + style["rate_bias"] + speed_delta)))
     pitch = int(max(-8, min(8, preset["base_pitch"] + style["pitch_bias"])))
     if preset.get("ai_fx") or preset["voice"] == GTTS_MARKER:
-        pcm = await _synth(sample_text, preset["voice"], rate=rate, pitch_hz=pitch, lang="vi")
-        if preset.get("ai_fx"):
-            pcm = await media.apply_ai_voice_fx(pcm, preset["ai_fx"])
-        if preset["voice"] == GTTS_MARKER and abs(spd - 1.0) > 0.02 and len(pcm) > 0:
-            pcm = await media.atempo(pcm, spd)
+        raw = await _synth_mp3_bytes(sample_text, preset["voice"], rate=rate, pitch_hz=pitch, lang="vi")
+        gtts_tempo = spd if (preset["voice"] == GTTS_MARKER and abs(spd - 1.0) > 0.02) else None
+        pcm = media.trim_silence(await media.decode_audio_with_fx(raw, ai_fx=preset.get("ai_fx"), tempo=gtts_tempo))
         pcm = media.master_voice_pcm(pcm, target_rms=0.20, peak_limit=0.94)
         tmp = await media.run([
             "ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "pipe:0",
-            "-ac", "1", "-ar", "24000", "-c:a", "libmp3lame", "-b:a", "64k", "-f", "mp3", "-",
+            "-ac", "1", "-ar", "24000", "-c:a", "libmp3lame", "-b:a", "48k", "-f", "mp3", "-",
         ], input=pcm.astype(np.float32).tobytes())
         data = tmp
     else:
@@ -508,16 +506,14 @@ async def synth_fit(
     else:
         rate = max(-32, min(55, pref_rate))
 
-    pcm = await _synth(text, voice, rate=rate, pitch_hz=pitch_hz, lang=lang)
+    raw = await _synth_mp3_bytes(text, voice, rate=rate, pitch_hz=pitch_hz, lang=lang)
+    if not raw:
+        return np.zeros((0, 2), np.float32)
+
+    gtts_tempo = spd if (voice == GTTS_MARKER and abs(spd - 1.0) > 0.02) else None
+    pcm = media.trim_silence(await media.decode_audio_with_fx(raw, ai_fx=ai_fx, tempo=gtts_tempo))
     if len(pcm) == 0:
         return pcm
-
-    if ai_fx:
-        pcm = await media.apply_ai_voice_fx(pcm, ai_fx)
-
-    # Giọng Chị Google (GTTS) không có tham số tốc độ riêng → áp dụng atempo giữ nguyên cao độ
-    if voice == GTTS_MARKER and abs(spd - 1.0) > 0.02:
-        pcm = await media.atempo(pcm, spd)
 
     d = len(pcm) / SR
     max_tempo = 1.45 if voice == GTTS_MARKER else 1.35

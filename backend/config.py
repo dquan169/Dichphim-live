@@ -30,12 +30,12 @@ GEMINI_THINKING_BUDGET = int(_tb) if _tb not in (None, "") else None
 # Whisper dự phòng khi chưa có GEMINI_API_KEY hoặc người dùng chọn chế độ miễn phí
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "base")
 
-# Xử lý
-CONCURRENCY = int(os.getenv("CONCURRENCY", "2"))        # số đoạn xử lý song song / job
+# Xử lý (ưu tiên song song cao cho gọi Gemini AI & Edge TTS không tốn CPU)
+CONCURRENCY = int(os.getenv("CONCURRENCY", "4"))        # số đoạn xử lý song song / job
 MAX_ACTIVE_JOBS = int(os.getenv("MAX_ACTIVE_JOBS", "2"))
 MAX_HEIGHT = int(os.getenv("MAX_HEIGHT", "720"))
 MAX_DURATION = int(os.getenv("MAX_DURATION", str(3 * 3600)))  # giây, cho video thường
-X264_PRESET = os.getenv("X264_PRESET", "veryfast")
+X264_PRESET = os.getenv("X264_PRESET", "ultrafast")
 DEMUCS_MODEL = os.getenv("DEMUCS_MODEL", "htdemucs")
 DISABLE_DEMUCS = os.getenv("DISABLE_DEMUCS", "0") == "1"
 JOB_TTL_HOURS = float(os.getenv("JOB_TTL_HOURS", "24"))

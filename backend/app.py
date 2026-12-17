@@ -79,7 +79,7 @@ class CreateJob(BaseModel):
     dub_style: str = "natural"
     dub_speed: float = 1.0
     audio_mode: str = "separate"
-    chunk_seconds: int = 15
+    chunk_seconds: int = 10
     engine: str = "auto"
 
 

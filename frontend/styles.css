@@ -116,39 +116,41 @@ body {
 }
 body.drawer-open { overflow: hidden; }
 body::before {
-  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 90; opacity: .032; mix-blend-mode: overlay;
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 90; opacity: .028; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
+body.is-watching::before,
+body.eco-mode::before { display: none !important; }
 button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ---------- Dải ánh sáng khí quyển riêng cho từng chủ đề ---------- */
+/* ---------- Dải ánh sáng khí quyển nhẹ GPU (dùng radial-gradient mềm, KHÔNG dùng filter: blur(50px) gây nóng điện thoại) ---------- */
 .aurora-wash {
-  position: fixed; top: -120px; left: -10%; right: -10%; height: 440px; pointer-events: none; z-index: 0;
-  filter: blur(50px); opacity: .74;
-  transition: opacity .5s ease, background .5s ease;
+  position: fixed; top: -80px; left: -8%; right: -8%; height: 420px; pointer-events: none; z-index: 0;
+  opacity: .84;
+  transition: opacity .45s ease;
 }
 html[data-theme="default"] .aurora-wash {
   background:
-    radial-gradient(46% 64% at 18% 36%, hsl(16 94% 58% / .26), transparent 72%),
-    radial-gradient(42% 60% at 54% 24%, hsl(36 98% 58% / .18), transparent 70%),
-    radial-gradient(44% 64% at 84% 38%, hsl(168 84% 48% / .24), transparent 72%);
-  animation: auroraDrift 15s ease-in-out infinite alternate;
+    radial-gradient(46% 68% at 18% 32%, hsl(16 94% 58% / .20), transparent 74%),
+    radial-gradient(42% 62% at 54% 20%, hsl(36 98% 58% / .14), transparent 72%),
+    radial-gradient(44% 68% at 84% 34%, hsl(168 84% 48% / .18), transparent 74%);
+  animation: auroraDrift 18s ease-in-out infinite alternate;
 }
 html[data-theme="noel2027"] .aurora-wash {
   background:
-    radial-gradient(45% 65% at 20% 38%, hsl(162 88% 44% / .32), transparent 72%),
-    radial-gradient(44% 60% at 52% 24%, hsl(196 96% 56% / .28), transparent 70%),
-    radial-gradient(38% 60% at 82% 40%, hsl(352 84% 54% / .22), transparent 72%);
-  animation: auroraDrift 13s ease-in-out infinite alternate;
+    radial-gradient(46% 68% at 20% 34%, hsl(162 88% 44% / .25), transparent 74%),
+    radial-gradient(44% 64% at 52% 20%, hsl(196 96% 56% / .22), transparent 72%),
+    radial-gradient(38% 62% at 82% 36%, hsl(352 84% 54% / .17), transparent 74%);
+  animation: auroraDrift 16s ease-in-out infinite alternate;
 }
 html[data-theme="tet2027"] .aurora-wash {
   background:
-    radial-gradient(44% 62% at 20% 35%, hsl(354 92% 48% / .34), transparent 72%),
-    radial-gradient(42% 62% at 52% 24%, hsl(44 98% 54% / .26), transparent 70%),
-    radial-gradient(42% 60% at 84% 38%, hsl(340 86% 56% / .24), transparent 72%);
-  animation: auroraDrift 16s ease-in-out infinite alternate;
+    radial-gradient(46% 66% at 20% 30%, hsl(354 92% 48% / .26), transparent 74%),
+    radial-gradient(42% 64% at 52% 20%, hsl(44 98% 54% / .20), transparent 72%),
+    radial-gradient(42% 62% at 84% 34%, hsl(340 86% 56% / .18), transparent 74%);
+  animation: auroraDrift 19s ease-in-out infinite alternate;
 }
 
 /* ---------- 3 lớp trang trí riêng biệt: Mặc định / Tết 2027 Việt Nam / Giáng Sinh hoạt hoạ ---------- */
@@ -253,12 +255,28 @@ html[data-theme="tet2027"] .tet-couplet { display: flex; }
 
 body.fx-off .festive-canvas,
 body.fx-off .aurora-wash,
-body.fx-off .santa-sleigh { display: none !important; }
+body.fx-off .santa-sleigh,
+body.eco-mode .festive-canvas,
+body.eco-mode .aurora-wash,
+body.eco-mode .santa-sleigh { display: none !important; }
 body.fx-off .bulb,
 body.fx-off .hanging-ornament,
 body.fx-off .tet-couplet,
-body.fx-off .corner-scene * { animation: none !important; }
-/* Ẩn trang trí hai bên khi đang ở trang xem phim hoặc đang phát video / toàn màn hình để gọn sạch tuyệt đối */
+body.fx-off .corner-scene *,
+body.eco-mode .bulb,
+body.eco-mode .hanging-ornament,
+body.eco-mode .tet-couplet,
+body.eco-mode .corner-scene *,
+body.eco-mode .live-tag::before { animation: none !important; filter: none !important; }
+body.eco-mode .topbar,
+body.eco-mode .overlay-btn,
+body.eco-mode .fs-mixer-pop,
+body.eco-mode .drawer-backdrop,
+body.eco-mode .status { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body.eco-mode .topbar { background: var(--bg) !important; }
+
+/* Ẩn & dừng toàn bộ hoạt hoạ/bóng mờ nền khi vào trang xem phim hoặc toàn màn hình → giảm mạnh nhiệt & hao pin GPU */
+body.is-watching .festive-canvas,
 body.is-watching .tet-couplet,
 body.is-watching .corner-scene,
 body.is-watching .santa-sleigh,
@@ -269,17 +287,20 @@ body.watching-playing .tet-couplet,
 body.fs-lock .santa-sleigh,
 body.fs-lock .corner-scene,
 body.fs-lock .tet-couplet { display: none !important; }
-body.watching-playing .aurora-wash { animation-play-state: paused !important; opacity: .3; }
+body.is-watching .aurora-wash,
+body.watching-playing .aurora-wash { animation: none !important; opacity: .28; }
+body.is-watching .bulb,
+body.is-watching .hanging-ornament,
 body.watching-playing .bulb,
-body.watching-playing .hanging-ornament { animation-play-state: paused !important; }
+body.watching-playing .hanging-ornament { animation: none !important; filter: none !important; }
 
 /* ---------- topbar (nổi hiện đại, thoáng & trẻ trung) ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 13px clamp(14px, 3.2vw, 58px);
-  background: color-mix(in srgb, var(--bg) 76%, transparent);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
   user-select: none; -webkit-user-select: none;
 }
@@ -326,6 +347,13 @@ html[data-theme="noel2027"] .theme-chip[data-theme-val="noel2027"][aria-pressed=
   background: linear-gradient(135deg, hsl(190 96% 74%), hsl(156 76% 48%));
   color: hsl(214 60% 8%);
   box-shadow: 0 4px 16px -4px hsl(178 90% 52% / .55);
+}
+
+/* Nút Chế độ Tiết kiệm pin & Mát máy */
+.eco-btn[aria-pressed="true"] {
+  color: hsl(156 80% 78%);
+  background: hsl(156 64% 42% / .18);
+  box-shadow: 0 0 0 1px hsl(156 68% 52% / .42) inset;
 }
 
 /* Nút Menu 3 gạch bên phải */
@@ -1340,6 +1368,24 @@ html[data-theme="noel2027"] .drawer-theme-row .theme-chip[data-theme-val="noel20
   .seg-5 { flex-wrap: wrap; }
   .seg-5 button { flex: 1 1 30%; font-size: 12px; }
   .seg button { font-size: 12px; padding: 0 4px; }
+}
+/* Tự động bảo vệ pin & chống nóng GPU trên điện thoại / thiết bị cảm ứng */
+@media (max-width: 900px), (hover: none), (pointer: coarse) {
+  body::before { display: none !important; }
+  .aurora-wash { animation: none !important; }
+  .topbar {
+    background: color-mix(in srgb, var(--bg) 96%, transparent);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .overlay-btn,
+  .fs-mixer-pop,
+  .drawer-backdrop,
+  .status {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .bulb { filter: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

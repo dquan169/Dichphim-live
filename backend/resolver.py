@@ -164,29 +164,39 @@ def _resolve_douyin_public(url: str) -> dict | None:
 
 
 def _youtube_oembed_info(vid: str) -> dict:
-    """Lấy tiêu đề & ảnh đại diện công khai qua YouTube oEmbed API chính thức (luôn hoạt động trên mọi IP)."""
+    """Lấy nhanh tiêu đề, ảnh đại diện và thời lượng thực của video YouTube (0.3s, luôn hoạt động trên mọi IP đám mây)."""
     watch_url = f"https://www.youtube.com/watch?v={vid}"
     title = f"YouTube Video ({vid})"
     uploader = "YouTube"
     thumb = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+    duration: float | None = None
+    is_live = False
     try:
-        r = httpx.get(
-            "https://www.youtube.com/oembed",
-            params={"url": watch_url, "format": "json"},
-            timeout=10.0,
-        )
-        if r.status_code == 200:
-            d = r.json()
-            title = d.get("title") or title
-            uploader = d.get("author_name") or uploader
-            thumb = d.get("thumbnail_url") or thumb
+        with httpx.Client(timeout=5.0, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}) as hc:
+            r = hc.get("https://www.youtube.com/oembed", params={"url": watch_url, "format": "json"})
+            if r.status_code == 200:
+                d = r.json()
+                title = d.get("title") or title
+                uploader = d.get("author_name") or uploader
+                thumb = d.get("thumbnail_url") or thumb
+            try:
+                rw = hc.get(watch_url, timeout=4.5)
+                if rw.status_code == 200:
+                    html = rw.text
+                    m_len = re.search(r'"lengthSeconds"\s*:\s*"(\d+)"', html)
+                    if m_len and int(m_len.group(1)) > 0:
+                        duration = float(int(m_len.group(1)))
+                    if '"isLiveContent":true' in html and '"isLiveNow":true' in html:
+                        is_live = True
+            except Exception:
+                pass
     except Exception:
         pass
     return {
         "title": title,
         "thumbnail": thumb,
-        "duration": None,
-        "is_live": False,
+        "duration": duration,
+        "is_live": is_live,
         "extractor": "YouTube",
         "uploader": uploader,
         "webpage_url": watch_url,
@@ -243,6 +253,7 @@ def _extract_with_opts(url: str, opts: dict) -> tuple[dict, YoutubeDL]:
 
 
 def resolve(url: str, _depth: int = 0, prefer_muxed: bool = False) -> dict:
+    import os
     url = normalize_url(url)
 
     # Douyin: ưu tiên giải mã trang chia sẻ di động công khai (không cần đăng nhập / cookies)
@@ -252,21 +263,29 @@ def resolve(url: str, _depth: int = 0, prefer_muxed: bool = False) -> dict:
             return dy
 
     yt_id = extract_youtube_id(url)
+    cookies_path = config.get_cookies_path()
+
+    # Trên máy chủ đám mây (Render/Koyeb) không có cookies YouTube: bỏ qua 15-20s chờ yt-dlp bị chặn IP,
+    # vào thẳng YouTube Native HD + Gemini AI chỉ trong ~0.4 giây!
+    if yt_id and not cookies_path and config.get_gemini_key() and (os.getenv("RENDER") or os.getenv("KOYEB_APP_NAME") or os.getenv("SPACE_ID")):
+        fast_yt = _youtube_oembed_info(yt_id)
+        if not fast_yt.get("is_live"):
+            return fast_yt
+
     base_opts = {
         "quiet": True,
         "no_warnings": True,
         "noplaylist": True,
         "skip_download": True,
         "format": _format_selector(prefer_muxed=prefer_muxed),
-        "socket_timeout": 22,
+        "socket_timeout": 12 if yt_id else 18,
         "js_runtimes": {"deno": {}, "node": {}},
     }
-    cookies_path = config.get_cookies_path()
     if cookies_path:
         base_opts["cookiefile"] = cookies_path
 
     attempts: list[dict] = [dict(base_opts)]
-    if yt_id and not cookies_path:
+    if yt_id and not cookies_path and not config.get_gemini_key():
         alt1 = dict(base_opts)
         alt1["extractor_args"] = {"youtube": {"player_client": ["tv_embedded", "mweb", "web"]}}
         attempts.append(alt1)

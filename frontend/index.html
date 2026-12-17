@@ -9,10 +9,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="icon" type="image/png" href="./favicon.png?v=2027u">
-  <link rel="stylesheet" href="./styles.css?v=2027u">
+  <link rel="icon" type="image/png" href="./favicon.png?v=2027v">
+  <link rel="stylesheet" href="./styles.css?v=2027v">
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js" defer></script>
-  <script src="./app.js?v=2027u" defer></script>
+  <script src="./app.js?v=2027v" defer></script>
 </head>
 <body>
   <!-- Lớp hiệu ứng ánh sáng nền & Canvas hoạt hoạ tương tác theo 3 chủ đề (tắt hoàn toàn khi phát phim / toàn màn hình) -->
@@ -399,6 +399,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5L4.9 17.5M12 5l2-2m-2 2-2-2m2 16 2 2m-2-2-2 2" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
         <span id="fx-toggle-label">Hiệu ứng</span>
       </button>
+      <button class="btn btn-ghost eco-btn" id="eco-toggle-btn" type="button" aria-pressed="false" title="Chế độ Tiết kiệm pin & Mát máy: tắt toàn bộ hoạt hoạ/bóng mờ GPU trên điện thoại">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Zm4 3v4M11.5 9.5 9 12.5h3L9.5 15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="hide-xs" id="eco-toggle-label">Mát máy</span>
+      </button>
       <button class="btn btn-ghost topbar-login-btn" id="open-login-btn" type="button" title="Đăng nhập hoặc tạo tài khoản Google, Facebook">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.2 4.2 0 1 0-4.2-4.2A4.2 4.2 0 0 0 12 12Zm0 2.2c-4 0-7.5 2-7.5 4.8V20h15v-1c0-2.8-3.5-4.8-7.5-4.8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span class="hide-xs" id="topbar-login-label">Đăng nhập</span>
@@ -663,7 +667,7 @@
           <div class="field">
             <span class="field-label" id="lbl-chunk">Độ dài mỗi đoạn</span>
             <div class="seg" role="radiogroup" aria-labelledby="lbl-chunk" data-name="chunk_seconds">
-              <button type="button" role="radio" data-value="10" id="chunk-10">10s</button>
+              <button type="button" role="radio" data-value="10" id="chunk-10" title="Bắt đầu phát nhanh nhất (~5–8 giây)">10s · Nhanh</button>
               <button type="button" role="radio" data-value="15" id="chunk-15">15s</button>
               <button type="button" role="radio" data-value="20" id="chunk-20">20s</button>
             </div>
@@ -1048,6 +1052,10 @@
             <button type="button" class="theme-chip" data-theme-val="tet2027">🧧 Tết 2027</button>
             <button type="button" class="theme-chip" data-theme-val="noel2027">🎄 Giáng Sinh</button>
           </div>
+          <button type="button" class="btn btn-ghost btn-block eco-btn" id="drawer-eco-btn" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Zm4 3v4M11.5 9.5 9 12.5h3L9.5 15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="drawer-eco-label">🔋 Chế độ Mát máy / Tiết kiệm pin: Tắt</span>
+          </button>
           <button type="button" class="btn btn-ghost btn-block admin-entry-btn" id="drawer-open-config-btn">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3m-9 0h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span>Quản trị chủ web (Chỉ chủ sở hữu)</span>
