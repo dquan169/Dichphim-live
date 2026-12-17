@@ -181,13 +181,14 @@ def _run_tunnel(provider: str, last_synced: list[str | None]) -> bool:
 
 def main() -> None:
     last_synced: list[str | None] = [None]
-    providers = ["cf", "lhr"]
-    idx = 0
+    cf_fails = 0
     while True:
-        prov = providers[idx % len(providers)]
+        prov = "lhr" if cf_fails >= 2 else "cf"
         had_healthy = _run_tunnel(prov, last_synced)
-        if not had_healthy:
-            idx += 1
+        if prov == "cf":
+            cf_fails = 0 if had_healthy else (cf_fails + 1)
+        else:
+            cf_fails = 0
         time.sleep(2)
 
 
