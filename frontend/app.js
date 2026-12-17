@@ -186,14 +186,14 @@
     noel2027: {
       brandSub: "Giáng Sinh An Lành 2027",
       badge: "❄ Giáng Sinh An Lành 2027 · Mùa Phim Đêm Đông ❄",
-      lead: "Rạp phim AI đêm Giáng Sinh 2027 — xem mượt mọi nền tảng YouTube, Facebook, Bilibili, TikTok, Douyin với phụ đề song ngữ, giọng Nam, Nữ hoặc Tiếng AI trực tiếp.",
+      lead: "Rạp phim AI đêm Giáng Sinh 2027 — xem mượt mọi nền tảng YouTube, Facebook, Bilibili, TikTok, Douyin với phụ đề song ngữ, giọng Nam, Nữ và bộ giọng AI CapCut trực tiếp.",
       footer: "Chúc Mừng Giáng Sinh An Lành 2027",
       docTitle: "Dịch Phim Live · Giáng Sinh 2027",
     },
     tet2027: {
       brandSub: "Xuân Đinh Mùi 2027",
       badge: "✦ Chúc Mừng Xuân Đinh Mùi 2027 · Rạp Phim Khai Xuân ✦",
-      lead: "Rạp phim AI mùa Xuân Đinh Mùi 2027 — xem mượt mọi nền tảng YouTube, Facebook, Bilibili, TikTok, Douyin với phụ đề song ngữ, giọng Nam, Nữ hoặc Tiếng AI trực tiếp.",
+      lead: "Rạp phim AI mùa Xuân Đinh Mùi 2027 — xem mượt mọi nền tảng YouTube, Facebook, Bilibili, TikTok, Douyin với phụ đề song ngữ, giọng Nam, Nữ và bộ giọng AI CapCut trực tiếp.",
       footer: "Chúc Mừng Năm Mới · Xuân Đinh Mùi 2027",
       docTitle: "Dịch Phim Live · Tết Đinh Mùi 2027",
     },
@@ -1262,7 +1262,47 @@
   }
 
   function selectedOptionText(sel) {
-    return sel?.options?.[sel.selectedIndex]?.textContent?.split("·")?.[0]?.trim() || "";
+    const raw = sel?.options?.[sel.selectedIndex]?.textContent?.trim() || "";
+    if (!raw) return "";
+    const parts = raw.split("·").map((s) => s.trim()).filter(Boolean);
+    if (parts.length >= 2 && /^(CapCut|AI)$/i.test(parts[0])) {
+      return `${parts[0]} · ${parts[1].replace(/\s*\([^)]*\)\s*$/, "").trim()}`;
+    }
+    return parts[0] || raw;
+  }
+
+  function populateVoiceSelect(sel, list, useShort, currentVal, fallbackVal) {
+    if (!sel || !Array.isArray(list) || !list.length) return currentVal;
+    const prev = currentVal || sel.value;
+    sel.innerHTML = "";
+    for (const item of list) {
+      if (!item || !item.id) continue;
+      const opt = document.createElement("option");
+      opt.value = item.id;
+      opt.textContent = (useShort && item.short_label) ? item.short_label : (item.label || item.id);
+      sel.append(opt);
+    }
+    const valid = list.some((i) => i.id === prev) ? prev : (list.some((i) => i.id === fallbackVal) ? fallbackVal : list[0].id);
+    sel.value = valid;
+    return valid;
+  }
+
+  function syncVoiceCatalog(catalog) {
+    if (!catalog || typeof catalog !== "object") return;
+    if (Array.isArray(catalog.female) && catalog.female.length) {
+      settings.female_voice = populateVoiceSelect(el.femaleVoice, catalog.female, false, settings.female_voice, "hoaimy");
+      populateVoiceSelect(el.watchFemaleVoice, catalog.female, true, (job?.options?.female_voice) || settings.female_voice, "hoaimy");
+    }
+    if (Array.isArray(catalog.male) && catalog.male.length) {
+      settings.male_voice = populateVoiceSelect(el.maleVoice, catalog.male, false, settings.male_voice, "namminh");
+      populateVoiceSelect(el.watchMaleVoice, catalog.male, true, (job?.options?.male_voice) || settings.male_voice, "namminh");
+    }
+    if (Array.isArray(catalog.ai) && catalog.ai.length) {
+      settings.ai_voice = populateVoiceSelect(el.aiVoice, catalog.ai, false, settings.ai_voice, "ai_review");
+      populateVoiceSelect(el.watchAiVoice, catalog.ai, true, (job?.options?.ai_voice) || settings.ai_voice, "ai_review");
+    }
+    renderSettings();
+    if (!el.watch.hidden) syncWatchVoiceUi();
   }
 
   function renderSettings() {
@@ -1310,7 +1350,7 @@
       const aiName = selectedOptionText(el.aiVoice);
       const styleNames = { natural: "theo nhịp & cảm xúc lời gốc", cinema: "phong cách phim rạp trầm ấm", lively: "nhịp sôi động / anime" };
       const pairTxt = isAi
-        ? `Thuyết minh Tiếng AI (${aiName})`
+        ? `Thuyết minh ${aiName.startsWith("CapCut") ? aiName : `Tiếng AI (${aiName})`}`
         : !isVi
           ? `Thuyết minh ${LANGS[settings.target_lang] || settings.target_lang}`
           : settings.voice === "auto"
@@ -1358,7 +1398,10 @@
   function voiceSummaryText(opts) {
     if (!opts) return "Sẵn sàng";
     if (opts.voice === "off") return "Chỉ phụ đề (đã tắt tiếng thuyết minh)";
-    if (opts.voice === "ai") return `Tiếng AI · ${selectedOptionText(el.watchAiVoice)}`;
+    if (opts.voice === "ai") {
+      const lbl = selectedOptionText(el.watchAiVoice);
+      return lbl.startsWith("CapCut") ? lbl : `Tiếng AI · ${lbl}`;
+    }
     if (opts.voice === "female") return `Giọng Nữ · ${selectedOptionText(el.watchFemaleVoice)}`;
     if (opts.voice === "male") return `Giọng Nam · ${selectedOptionText(el.watchMaleVoice)}`;
     return `Nam & Nữ · ${selectedOptionText(el.watchFemaleVoice)} + ${selectedOptionText(el.watchMaleVoice)}`;
@@ -1630,6 +1673,7 @@
         if (settings.audio_mode === "separate") settings.audio_mode = "duck";
         renderSettings();
       }
+      if (h.voices) syncVoiceCatalog(h.voices);
       syncModalStatus(syncedPub || h.settings);
       verifySavedAuth();
       refreshHistoryFromServer();

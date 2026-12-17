@@ -9,10 +9,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="icon" type="image/png" href="./favicon.png?v=2027m">
-  <link rel="stylesheet" href="./styles.css?v=2027m">
+  <link rel="icon" type="image/png" href="./favicon.png?v=2027n">
+  <link rel="stylesheet" href="./styles.css?v=2027n">
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js" defer></script>
-  <script src="./app.js?v=2027m" defer></script>
+  <script src="./app.js?v=2027n" defer></script>
 </head>
 <body>
   <!-- Lớp hiệu ứng tuyết pha lê / hoa mai hoa đào & pháo hoa lung linh (tắt hoàn toàn khi toàn màn hình) -->
@@ -318,7 +318,7 @@
             <button type="button" role="radio" data-value="auto" id="voice-auto" title="Kết hợp giọng Nam và Nữ theo từng nhân vật">Nam &amp; Nữ</button>
             <button type="button" role="radio" data-value="female" id="voice-female">Giọng nữ</button>
             <button type="button" role="radio" data-value="male" id="voice-male">Giọng nam</button>
-            <button type="button" role="radio" data-value="ai" id="voice-ai" title="Bộ giọng thuyết minh Tiếng AI chuyên dụng">Giọng AI</button>
+            <button type="button" role="radio" data-value="ai" id="voice-ai" title="Bộ giọng AI &amp; CapCut / TikTok">AI · CapCut</button>
             <button type="button" role="radio" data-value="off" id="voice-off">Chỉ phụ đề</button>
           </div>
         </div>
@@ -333,6 +333,7 @@
                 <option value="hoaimy_young">Hoài My · Trẻ trung, trong sáng</option>
                 <option value="ava_multi">Ava · Nữ biểu cảm tự nhiên</option>
                 <option value="emma_multi">Emma · Nữ đối thoại tươi vui</option>
+                <option value="thalita_multi">Thalita · Nữ trầm ấm, điện ảnh</option>
               </select>
             </div>
             <button type="button" class="btn btn-ghost btn-preview" id="preview-female-btn" title="Nghe thử giọng nữ đã chọn">
@@ -352,6 +353,8 @@
                 <option value="namminh_young">Nam Minh · Trẻ trung, linh hoạt</option>
                 <option value="andrew_multi">Andrew · Nam ấm áp, kể chuyện</option>
                 <option value="brian_multi">Brian · Nam gần gũi, đời thường</option>
+                <option value="william_multi">William · Nam trầm lịch lãm</option>
+                <option value="hyunsu_multi">Hyunsu · Nam phim Hàn mượt mà</option>
               </select>
             </div>
             <button type="button" class="btn btn-ghost btn-preview" id="preview-male-btn" title="Nghe thử giọng nam đã chọn">
@@ -362,17 +365,25 @@
         </div>
 
         <div class="field" id="field-ai-voice">
-          <label class="field-label" for="ai-voice">Giọng thuyết minh Tiếng AI</label>
+          <label class="field-label" for="ai-voice">Giọng thuyết minh AI &amp; CapCut</label>
           <div class="voice-pick-row">
             <div class="select">
               <select id="ai-voice">
-                <option value="ai_review">AI Review Phim · Cuốn hút, rõ nhịp</option>
-                <option value="ai_studio">AI Studio Nữ · Sắc nét, chuẩn tin tức</option>
-                <option value="ai_multilingual">AI Neural Đa vai · Tự phân nam nữ siêu mượt</option>
-                <option value="ai_digital">AI Kỹ thuật số · Giọng máy hiện đại</option>
+                <option value="capcut_google">CapCut · Chị Google (Huyền thoại TikTok)</option>
+                <option value="ai_review">CapCut · Review Phim Hot (Nam tốc độ, cuốn)</option>
+                <option value="capcut_sweet">CapCut · Cô Gái Ngọt Ngào (Nữ dịu dàng)</option>
+                <option value="capcut_energetic">CapCut · Cô Nàng Hoạt Bát (Nữ năng động)</option>
+                <option value="capcut_warm_guy">CapCut · Chàng Trai Ấm Áp (Nam ngôn tình)</option>
+                <option value="capcut_funny">CapCut · Thanh Niên Hài Hước (Nam lầy lội)</option>
+                <option value="capcut_chibi">CapCut · Em Bé Dễ Thương (Bé gái / Chibi)</option>
+                <option value="capcut_cartoon">CapCut · Sóc Chuột / Hoạt Hình (Vui nhộn)</option>
+                <option value="capcut_mystery">CapCut · Kể Chuyện Đêm Khuya (Trầm ma mị)</option>
+                <option value="ai_studio">CapCut · MC Phòng Thu Nữ (Tin tức sắc nét)</option>
+                <option value="ai_multilingual">CapCut · AI Đa Vai Siêu Mượt (Tự phân Nam/Nữ)</option>
+                <option value="ai_digital">CapCut · Robot / Kỹ Thuật Số (Sci-Fi)</option>
               </select>
             </div>
-            <button type="button" class="btn btn-ghost btn-preview" id="preview-ai-btn" title="Nghe thử giọng Tiếng AI đã chọn">
+            <button type="button" class="btn btn-ghost btn-preview" id="preview-ai-btn" title="Nghe thử giọng AI &amp; CapCut đã chọn">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12l10-6L8 6Z" fill="currentColor"/></svg>
               <span>Nghe thử</span>
             </button>
@@ -535,7 +546,7 @@
             <button type="button" role="radio" data-value="auto" id="wvoice-auto">Nam &amp; Nữ</button>
             <button type="button" role="radio" data-value="female" id="wvoice-female">Giọng nữ</button>
             <button type="button" role="radio" data-value="male" id="wvoice-male">Giọng nam</button>
-            <button type="button" role="radio" data-value="ai" id="wvoice-ai">Giọng AI</button>
+            <button type="button" role="radio" data-value="ai" id="wvoice-ai">AI · CapCut</button>
             <button type="button" role="radio" data-value="off" id="wvoice-off">Tắt giọng</button>
           </div>
           <div class="wvb-selects">
@@ -548,6 +559,7 @@
                   <option value="hoaimy_young">Hoài My · Trẻ trung</option>
                   <option value="ava_multi">Ava · Biểu cảm</option>
                   <option value="emma_multi">Emma · Tươi vui</option>
+                  <option value="thalita_multi">Thalita · Trầm ấm</option>
                 </select>
               </div>
             </div>
@@ -560,17 +572,27 @@
                   <option value="namminh_young">Nam Minh · Trẻ trung</option>
                   <option value="andrew_multi">Andrew · Kể chuyện</option>
                   <option value="brian_multi">Brian · Đời thường</option>
+                  <option value="william_multi">William · Lịch lãm</option>
+                  <option value="hyunsu_multi">Hyunsu · Phim Hàn</option>
                 </select>
               </div>
             </div>
             <div class="wvb-slot" id="wslot-ai">
-              <label class="field-label" for="watch-ai-voice">Giọng Tiếng AI</label>
+              <label class="field-label" for="watch-ai-voice">Giọng AI &amp; CapCut</label>
               <div class="select select-sm">
                 <select id="watch-ai-voice">
-                  <option value="ai_review">AI Review Phim · Cuốn hút</option>
-                  <option value="ai_studio">AI Studio Nữ · Sắc nét</option>
-                  <option value="ai_multilingual">AI Neural Đa vai · Siêu mượt</option>
-                  <option value="ai_digital">AI Kỹ thuật số · Giọng máy</option>
+                  <option value="capcut_google">CapCut · Chị Google (TikTok)</option>
+                  <option value="ai_review">CapCut · Review Phim Hot</option>
+                  <option value="capcut_sweet">CapCut · Cô Gái Ngọt Ngào</option>
+                  <option value="capcut_energetic">CapCut · Cô Nàng Hoạt Bát</option>
+                  <option value="capcut_warm_guy">CapCut · Chàng Trai Ấm Áp</option>
+                  <option value="capcut_funny">CapCut · Thanh Niên Hài Hước</option>
+                  <option value="capcut_chibi">CapCut · Em Bé Dễ Thương</option>
+                  <option value="capcut_cartoon">CapCut · Sóc Chuột Hoạt Hình</option>
+                  <option value="capcut_mystery">CapCut · Đêm Khuya Ma Mị</option>
+                  <option value="ai_studio">CapCut · MC Phòng Thu Nữ</option>
+                  <option value="ai_multilingual">CapCut · AI Đa Vai Siêu Mượt</option>
+                  <option value="ai_digital">CapCut · Robot Kỹ Thuật Số</option>
                 </select>
               </div>
             </div>

@@ -148,13 +148,25 @@ async def atempo(pcm: np.ndarray, tempo: float) -> np.ndarray:
 
 
 async def apply_ai_voice_fx(pcm: np.ndarray, mode: str = "crisp") -> np.ndarray:
-    """Xử lý nhẹ âm sắc cho chế độ Giọng AI (rõ nét phòng thu hoặc chất giọng AI kỹ thuật số hiện đại)."""
+    """Xử lý âm sắc chuyên sâu theo bộ giọng AI & CapCut (Review phim, Chị Google, Ngọt ngào, Hoạt bát,
+    Chàng trai ấm áp, Em bé Chibi, Sóc chuột hoạt hình, Đêm khuya ma mị, Robot kỹ thuật số).
+    """
     if len(pcm) == 0:
         return pcm
-    if mode == "digital":
-        flt = "highpass=f=130,equalizer=f=2800:t=q:w=1.4:g=3.5,acompressor=threshold=-18dB:ratio=3.2:attack=8:release=90"
-    else:
-        flt = "highpass=f=95,equalizer=f=3200:t=q:w=1.6:g=2.2,acompressor=threshold=-16dB:ratio=2.4:attack=10:release=110"
+    chains = {
+        "crisp": "highpass=f=95,equalizer=f=3200:t=q:w=1.6:g=2.4,acompressor=threshold=-16dB:ratio=2.4:attack=10:release=110",
+        "review": "highpass=f=110,equalizer=f=2800:t=q:w=1.4:g=3.6,equalizer=f=180:t=q:w=1.2:g=1.8,acompressor=threshold=-18dB:ratio=3.5:attack=6:release=85",
+        "sweet": "highpass=f=85,equalizer=f=260:t=q:w=1.2:g=2.2,equalizer=f=5200:t=q:w=1.8:g=2.0,acompressor=threshold=-18dB:ratio=2.2:attack=14:release=140",
+        "bright": "highpass=f=120,equalizer=f=3600:t=q:w=1.4:g=3.2,equalizer=f=6500:t=q:w=1.5:g=2.2,acompressor=threshold=-17dB:ratio=2.8:attack=8:release=95",
+        "warm": "highpass=f=70,equalizer=f=170:t=q:w=1.1:g=3.4,equalizer=f=2600:t=q:w=1.5:g=1.6,acompressor=threshold=-17dB:ratio=2.6:attack=12:release=130",
+        "chibi": f"asetrate={int(SR * 1.26)},aresample={SR},atempo=0.7937,highpass=f=140,equalizer=f=3800:t=q:w=1.5:g=2.5,acompressor=threshold=-17dB:ratio=2.5:attack=8:release=95",
+        "cartoon": f"asetrate={int(SR * 1.38)},aresample={SR},atempo=0.7246,highpass=f=160,equalizer=f=4000:t=q:w=1.5:g=2.8,acompressor=threshold=-17dB:ratio=2.8:attack=7:release=90",
+        "mystery": f"asetrate={int(SR * 0.90)},aresample={SR},atempo=1.1111,highpass=f=65,equalizer=f=150:t=q:w=1.0:g=4.0,lowpass=f=5200,aecho=0.85:0.78:42:0.18,acompressor=threshold=-18dB:ratio=3.0:attack=10:release=140",
+        "robot": "highpass=f=180,lowpass=f=4200,flanger=delay=4:depth=2.5:regen=35:speed=2.2,equalizer=f=1800:t=q:w=1.2:g=4.0,acompressor=threshold=-18dB:ratio=3.6:attack=5:release=80",
+        "digital": "highpass=f=180,lowpass=f=4200,flanger=delay=4:depth=2.5:regen=35:speed=2.2,equalizer=f=1800:t=q:w=1.2:g=4.0,acompressor=threshold=-18dB:ratio=3.6:attack=5:release=80",
+        "gtts": "highpass=f=100,equalizer=f=3000:t=q:w=1.5:g=2.6,acompressor=threshold=-17dB:ratio=2.8:attack=8:release=95",
+    }
+    flt = chains.get(mode, chains["crisp"])
     out = await run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "pipe:0",
                      "-filter:a", flt, "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"],
                     input=pcm.astype(np.float32).tobytes())
