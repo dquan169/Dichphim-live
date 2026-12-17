@@ -1687,8 +1687,13 @@
       el.sys.append(chipEl("standby", "Đang kết nối lại máy chủ AI…", "Đang tự động kết nối lại sau mỗi 5 giây"));
       showNotice(
         '<span>Giao diện <b>dquan169</b> chạy 24/7 và đã lưu cấu hình của bạn, nhưng máy chủ xử lý tạm nghỉ (tự kết nối lại sau 5 giây). Để chạy 24/7 không gián đoạn, gắn link Render/Koyeb trong Cấu hình.</span>' +
+        '<button type="button" class="link-btn" id="notice-retry-btn">Kết nối lại ngay</button>' +
         '<button type="button" class="link-btn" id="notice-cfg-btn">Cấu hình máy chủ / API</button>'
       );
+      $("#notice-retry-btn")?.addEventListener("click", async () => {
+        await resolveApiBase(true);
+        loadHealth();
+      });
       $("#notice-cfg-btn")?.addEventListener("click", openConfigModal);
       syncModalStatus(null);
       scheduleHealthRetry();
@@ -1850,24 +1855,36 @@
         body: JSON.stringify(body),
       });
 
-      let res;
-      try {
-        res = await postJob();
-        if (res.status >= 502 && res.status <= 504) throw new Error(`HTTP ${res.status}`);
-      } catch (firstErr) {
-        if (location.hostname.endsWith(".hf.space")) {
-          await resolveApiBase(true);
+      let res = null;
+      let lastErr = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          res = await postJob();
+          if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (attempt >= 2) throw err;
+          if (location.hostname.endsWith(".hf.space")) {
+            await resolveApiBase(true);
+          }
+          await new Promise((r) => setTimeout(r, attempt === 0 ? 1500 : 2800));
         }
-        await new Promise((r) => setTimeout(r, 1800));
-        res = await postJob();
       }
-      const data = await res.json();
+      if (lastErr || !res) throw lastErr || new Error("Failed to fetch");
+      let data;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error(`HTTP ${res.status || 502}`);
+      }
       if (!res.ok) throw new Error(data.detail || "Không tạo được phiên dịch");
       backendOnline = true;
       el.notice.hidden = true;
       openJob(data, { resumeTime: Number(opts.resumeTime || 0) });
     } catch (err) {
-      const msg = err && /Failed to fetch|NetworkError|Load failed|HTTP 50[234]/i.test(String(err.message || err))
+      const msg = err && /Failed to fetch|NetworkError|Load failed|HTTP 5\d\d/i.test(String(err.message || err))
         ? "Máy chủ xử lý video AI đang khởi động lại, vui lòng đợi 5–10 giây rồi bấm Dịch ngay lại."
         : (err.message || "Không tạo được phiên dịch");
       if (!el.watch.hidden) {
@@ -3043,6 +3060,21 @@
     const m = location.hash.match(/job=([a-f0-9]{10})/);
     if (m && (!job || job.id !== m[1])) restoreSessionOnBoot();
   });
+
+  let lastResumeCheckAt = 0;
+  function refreshConnectionOnResume() {
+    const now = Date.now();
+    if (now - lastResumeCheckAt < 5000) return;
+    lastResumeCheckAt = now;
+    resolveApiBase().then(() => loadHealth());
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshConnectionOnResume();
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) refreshConnectionOnResume();
+  });
+  window.addEventListener("online", refreshConnectionOnResume);
 
   resolveApiBase().then(async () => {
     loadHealth();

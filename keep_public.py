@@ -43,14 +43,18 @@ def _wait_doh_ready(url: str, timeout: float = 28.0) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            req = urllib.request.Request(
-                f"https://cloudflare-dns.com/dns-query?name={host}&type=A",
-                headers={"Accept": "application/dns-json", "User-Agent": "DichPhimWatchdog/1.0"},
+            out = subprocess.check_output(
+                [
+                    "curl", "-4", "-fsS", "--max-time", "5",
+                    "-H", "Accept: application/dns-json",
+                    "-A", "DichPhimWatchdog/1.0",
+                    f"https://cloudflare-dns.com/dns-query?name={host}&type=A",
+                ],
+                stderr=subprocess.DEVNULL,
             )
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                ans = json.loads(resp.read().decode("utf-8", errors="ignore"))
-                if any(a.get("type") == 1 for a in ans.get("Answer", [])):
-                    return True
+            ans = json.loads(out.decode("utf-8", errors="ignore"))
+            if any(a.get("type") == 1 for a in ans.get("Answer", [])):
+                return True
         except Exception:
             pass
         time.sleep(2.0)
@@ -58,10 +62,17 @@ def _wait_doh_ready(url: str, timeout: float = 28.0) -> bool:
 
 
 def _probe_public(url: str) -> bool:
+    """Kiểm tra đường hầm công khai qua IPv4 (tránh lỗi IPv6 Errno 101 trong VM làm khởi động lại oan)."""
     try:
-        req = urllib.request.Request(f"{url}/api/health", headers={"User-Agent": "DichPhimWatchdog/1.0"})
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            return resp.status == 200
+        code = subprocess.check_output(
+            [
+                "curl", "-4", "-sS", "-o", "/dev/null", "-w", "%{http_code}",
+                "--max-time", "10", "-A", "DichPhimWatchdog/1.0",
+                f"{url}/api/health",
+            ],
+            stderr=subprocess.DEVNULL,
+        ).decode().strip()
+        return code == "200"
     except Exception:
         return False
 
