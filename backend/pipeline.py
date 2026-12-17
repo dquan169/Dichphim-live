@@ -902,9 +902,13 @@ class Job:
 
         if opts_snap.voice == "off" or not lines:
             seg["has_voice"] = False
+            seg["has_bg"] = True
             seg["voice_ver"] = gen
-            shutil.copyfile(raw, out)
-            await media.encode_mp3(audio, self.out_dir / f"bg_{i:05d}.mp3", mono=False, bitrate="96k")
+            silent = np.zeros((n, 2), np.float32)
+            await asyncio.gather(
+                media.mux(raw, silent, out, start=v_start),
+                media.encode_mp3(audio, self.out_dir / f"bg_{i:05d}.mp3", mono=False, bitrate="96k"),
+            )
             return len(lines)
 
         spans = [(l["start"], l["end"]) for l in lines]
@@ -939,13 +943,17 @@ class Job:
             bg *= 0.99 / bg_peak
 
         seg["has_voice"] = has_voice
+        seg["has_bg"] = True
         seg["voice_ver"] = gen
         vf = f"voice_{i:05d}_{sig}.mp3" if has_voice else None
         if vf:
             seg["voice_file"] = vf
 
+        # Ghép luồng âm thanh tĩnh vào seg_*.ts để <video> luôn MỞ LOA (không bao giờ bị hiện icon tắt tiếng trên iPhone),
+        # đồng thời phát âm nền bg_*.mp3 (origGain) và giọng thuyết minh voice_*.mp3 (dubGain) qua WebAudio mượt 0–200% trên mọi thiết bị!
+        silent = np.zeros((n, 2), np.float32)
         io_tasks = [
-            media.mux(raw, bg, out, start=v_start),
+            media.mux(raw, silent, out, start=v_start),
             media.encode_mp3(bg, self.out_dir / f"bg_{i:05d}.mp3", mono=False, bitrate="96k"),
         ]
         if has_voice and vf:
@@ -979,11 +987,17 @@ class Job:
                 ),
                 "dur": round(self.segments[idx]["duration"], 4),
                 "voice": bool(self.segments[idx].get("has_voice")),
+                "bg": bool(self.segments[idx].get("has_bg")),
                 "v": int(self.segments[idx].get("voice_ver", 1)),
                 "vf": self.segments[idx].get("voice_file") or f"voice_{idx:05d}.mp3",
             }
             for idx in range(self.published)
         ]
+        all_silent = (
+            self.player_mode == "hls"
+            and self.published > 0
+            and all(bool(self.segments[idx].get("has_bg")) for idx in range(self.published))
+        )
         return {
             "id": self.id, "url": self.url, "status": self.status, "message": self.message,
             "error": self.error, "warning": self.warning, "info": self.info, "options": asdict(self.opts),
@@ -991,6 +1005,7 @@ class Job:
             "player_mode": self.player_mode,
             "youtube_id": self.youtube_id,
             "dual_audio": True,
+            "silent_video_track": all_silent,
             "voice_generation": self.voice_generation,
             "redubbing": bool(self.redub_task and not self.redub_task.done()),
             "segments_received": len(self.segments), "segments_done": done, "segments_total": est_total,

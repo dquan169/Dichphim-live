@@ -1307,10 +1307,19 @@
   }
 
   const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  // Trên iOS 17+, Safari hỗ trợ ManagedMediaSource nên Hls.isSupported() trả true, nhưng el.video.volume VẪN bị Apple khoá cố định 100%!
-  // Do đó mọi thiết bị iOS bắt buộc phát âm nền qua WebAudio origGain + tắt tiếng phần cứng <video> để thanh chỉnh âm gốc ăn mượt 0–100%!
-  const useWebAudioOrig = () => Boolean(usingNativeHls || IS_IOS);
+  // Khi backend cung cấp luồng video tĩnh (silent_video_track = true), cả âm nền (bg_*.mp3) lẫn thuyết minh (voice_*.mp3)
+  // đều chạy mượt qua WebAudio (origGain + dubGain) trong khi <video> LUÔN mở loa (el.video.muted = false, không bao giờ hiện icon tắt tiếng trên iPhone!).
+  // Khi kết nối backend cũ chưa bật silent_video_track, tuyệt đối KHÔNG tự tắt tiếng <video> (trừ khi người dùng kéo Âm thanh gốc về 0%).
+  const useWebAudioOrig = () => Boolean(job && job.silent_video_track && !isYtMode());
   let dubCompressor = null;
+
+  function enablePlaybackAudioSession() {
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== "playback") {
+        navigator.audioSession.type = "playback";
+      }
+    } catch { /* ignore */ }
+  }
 
   // Đường cong cảm nhận tai người (logarit/lũy thừa) để mỗi nấc kéo âm lượng đều thay đổi rõ rệt & mượt mà
   function origPerceptualGain(pct) {
@@ -1343,6 +1352,7 @@
   }
 
   function ensureAudioContext(fromGesture = false) {
+    enablePlaybackAudioSession();
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
     if (!audioCtx) {
@@ -1351,7 +1361,7 @@
         origGain = audioCtx.createGain();
         dubGain = audioCtx.createGain();
         masterScale = audioCtx.createGain();
-        origGain.connect(audioCtx.destination);
+        origGain.connect(masterScale);
         if (typeof audioCtx.createDynamicsCompressor === "function") {
           dubCompressor = audioCtx.createDynamicsCompressor();
           dubCompressor.threshold.value = -2;
@@ -1370,8 +1380,6 @@
         return null;
       }
     }
-    // KHÔNG gắn createMediaElementSource(el.video) để tránh trình duyệt đóng băng đồng hồ <video> ở 0:00 khi AudioContext tạm treo.
-    // Desktop/Android (hls.js) điều chỉnh âm lượng gốc trực tiếp qua el.video.volume; toàn bộ iOS Safari dùng kênh bg_*.mp3 qua origGain.
     mediaTapReady = false;
     if (fromGesture && audioCtx && audioCtx.state === "suspended") {
       audioCtx.resume().then(() => { updateAudioUnlockBanner(); applyAudioGains(); syncDualAudio(true); }).catch(() => {});
@@ -1391,12 +1399,14 @@
     if (audioCtx && origGain && dubGain && masterScale) {
       setGainSmooth(origGain.gain, oGain);
       setGainSmooth(dubGain.gain, dGain);
-      setGainSmooth(masterScale.gain, 1);
+      // Nếu backend dùng silent_video_track thì nút loa gốc trên trình phát sẽ điều khiển masterScale mượt mà
+      const master = (useWebAudioOrig() && el.video.muted) ? 0 : 1;
+      setGainSmooth(masterScale.gain, master);
     }
     if (isYtMode() && ytPlayer && ytReady) {
       try {
         const ytVol = Math.round(Math.max(0, Math.min(100, oGain * 100)));
-        if (origPct <= 0 || (IS_IOS && origPct <= 25)) {
+        if (origPct <= 0) {
           ytPlayer.mute();
         } else {
           ytPlayer.unMute();
@@ -1404,18 +1414,12 @@
         }
       } catch { /* ignore */ }
     } else if (useWebAudioOrig()) {
-      // Trên mọi máy iOS (kể cả iOS 17+ dùng hls.js ManagedMediaSource): el.video.volume bị Apple khoá 100%,
-      // nên luôn tắt tiếng phần cứng <video> khi WebAudio đang chạy (hoặc khi kéo nhỏ tiếng gốc) để origGain chỉnh mượt 0–100%!
-      const audioRunning = Boolean(audioCtx && audioCtx.state === "running");
-      if (activeBgNode || (audioRunning && job && job.dual_audio)) {
-        el.video.muted = true;
-      } else {
-        el.video.muted = origMuted || origPct <= 25;
-      }
+      // Luồng video đã là âm tĩnh sẵn → KHÔNG BAO GIỜ tự tắt loa <video> để icon loa trên iPhone luôn BẬT!
     } else {
+      // Backend chưa dùng silent_video_track: chỉ tắt tiếng <video> khi người dùng thực sự tắt/kéo Âm thanh gốc về 0%
       try {
-        el.video.volume = Math.max(0, Math.min(1, oGain));
-        el.video.muted = origMuted || origPct <= 0;
+        if (!IS_IOS) el.video.volume = Math.max(0, Math.min(1, oGain));
+        el.video.muted = Boolean(origMuted || origPct <= 0);
       } catch { /* iOS read-only */ }
     }
   }
@@ -1468,23 +1472,27 @@
 
   el.audioUnlockBtn.addEventListener("click", () => {
     ensureAudioContext(true);
+    el.video.muted = false;
     updateAudioUnlockBanner();
     syncDualAudio(true);
   });
 
-  // Giữ khoá mute phần cứng trên iOS nếu native fullscreen cố bật lại tiếng gốc 100% khi kênh nền WebAudio bg đang chạy
+  // Tôn trọng thao tác bấm bật/tắt loa của người dùng trong trình phát (tuyệt đối không tự bật lại tắt tiếng!)
   el.video.addEventListener("volumechange", () => {
-    if (useWebAudioOrig() && !isYtMode() && activeBgNode && !el.video.muted) {
-      el.video.muted = true;
+    if (useWebAudioOrig() && audioCtx && masterScale) {
+      setGainSmooth(masterScale.gain, el.video.muted ? 0 : 1);
     }
   });
 
   const unlockOnGesture = () => {
+    enablePlaybackAudioSession();
     if (audioCtx && audioCtx.state === "suspended") {
-      audioCtx.resume().then(() => { updateAudioUnlockBanner(); syncDualAudio(true); }).catch(() => {});
+      audioCtx.resume().then(() => { updateAudioUnlockBanner(); applyAudioGains(); syncDualAudio(true); }).catch(() => {});
     }
   };
   window.addEventListener("pointerdown", unlockOnGesture, { passive: true });
+  window.addEventListener("touchstart", unlockOnGesture, { passive: true });
+  window.addEventListener("click", unlockOnGesture, { passive: true });
   window.addEventListener("keydown", unlockOnGesture, { passive: true });
 
   function closeFsMixer() {
@@ -2722,9 +2730,8 @@
       }
     }
 
-    // --- Kênh âm thanh gốc/nhạc nền riêng qua WebAudio origGain cho toàn bộ máy iOS (kể cả iOS 17+ ManagedMediaSource) ---
-    if (useWebAudioOrig() && !isYtMode()) {
-      el.video.muted = true;
+    // --- Kênh âm thanh gốc/nhạc nền riêng qua WebAudio origGain khi video dùng luồng âm tĩnh (silent_video_track) ---
+    if (useWebAudioOrig() && segMeta.bg !== false) {
       const needBgRestart = force || !activeBgNode || activeBgSeg !== segMeta.i;
       if (needBgRestart) {
         const bBuf = bgBuffers.get(segMeta.i);
@@ -2861,6 +2868,7 @@
 
     el.ytHost.hidden = true;
     el.video.hidden = false;
+    el.video.muted = false;
     const src = api(job.playlist);
     const isLive = !!(job.info && job.info.is_live);
     const canHlsJs = Boolean(window.Hls && Hls.isSupported());
@@ -2974,19 +2982,14 @@
     clearTimeout(playerReadyTimer);
     hideStatus();
     ensureAudioContext(true);
+    if (!origMuted) el.video.muted = false;
     if (usingNativeHls && job && (!el.video.src || el.video.readyState === 0)) {
       el.video.src = api(job.playlist);
       el.video.load();
     }
     applyPendingSeekIfReady();
-    playMedia().then(() => { syncWatchingClass(); syncDualAudio(true); }).catch(() => {
-      // Thử phát ở chế độ tắt tiếng gốc tạm thời nếu trình duyệt chặn autoplay, vẫn giữ tiếng thuyết minh WebAudio
-      if (!isYtMode() && !usingNativeHls) {
-        try {
-          el.video.muted = true;
-          el.video.play().then(() => { syncWatchingClass(); syncDualAudio(true); }).catch(() => {});
-        } catch { /* người dùng bấm nút Play trực tiếp trên thanh video */ }
-      }
+    playMedia().then(() => { syncWatchingClass(); applyAudioGains(); syncDualAudio(true); }).catch(() => {
+      showReadyToPlayPrompt();
     });
   });
   el.resumeJobBtn.addEventListener("click", () => {
@@ -3095,7 +3098,8 @@
     document.body.classList.remove("watching-playing");
     el.audioUnlockBtn.hidden = true;
     if (hls) { hls.destroy(); hls = null; }
-    if (usingNativeHls) { el.video.muted = false; usingNativeHls = false; }
+    el.video.muted = false;
+    usingNativeHls = false;
     exitPseudoFs();
     closeFsMixer();
     delete el.video.dataset.retried;
