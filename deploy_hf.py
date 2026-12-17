@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 from backend import config  # noqa: E402
 
 STATIC_README = """---
-title: Dịch Phim Live
+title: Quân Học Giỏi
 emoji: 🎬
 colorFrom: yellow
 colorTo: red
@@ -21,9 +21,9 @@ fullWidth: true
 pinned: false
 ---
 
-# Dịch Phim Live (dquan169)
+# Quân Học Giỏi (dquan169-dichphim)
 
-Giao diện web dịch phim trực tiếp có phụ đề song ngữ, tách nhạc nền Demucs AI và thuyết minh tiếng Việt.
+Giao diện web dịch phim trực tiếp có phụ đề song ngữ, tách nhạc nền Demucs AI và 25 giọng thuyết minh tiếng Việt & CapCut AI.
 """
 
 
