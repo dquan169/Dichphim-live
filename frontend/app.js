@@ -1,4 +1,4 @@
-/* Dịch Phim Live · dquan169-dichphim (Giáng Sinh 2027 & Tết Đinh Mùi 2027) */
+/* Quân Học Giỏi · dquan169-dichphim (Giáng Sinh 2027 & Tết Đinh Mùi 2027) */
 (() => {
   "use strict";
   const $ = (s) => document.querySelector(s);
@@ -101,6 +101,7 @@
     errCookiesBtn: $("#error-cookies-btn"), statusHomeBtn: $("#status-home-btn"),
     audioUnlockBtn: $("#audio-unlock-btn"),
     fsRotateBtn: $("#fs-rotate-btn"), fsRotateLabel: $("#fs-rotate-label"),
+    fsFillBtn: $("#fs-fill-btn"), fsFillLabel: $("#fs-fill-label"),
     fsBtn: $("#fs-btn"), fsIconEnter: $("#fs-icon-enter"), fsIconExit: $("#fs-icon-exit"), fsBtnLabel: $("#fs-btn-label"),
     toolbarFsBtn: $("#toolbar-fs-btn"), toolbarFsLabel: $("#toolbar-fs-label"),
     fsMixerBtn: $("#fs-mixer-btn"), fsMixerPop: $("#fs-mixer-pop"),
@@ -189,14 +190,14 @@
       badge: "❄ Giáng Sinh An Lành 2027 · Mùa Phim Đêm Đông ❄",
       lead: "Rạp phim AI đêm Giáng Sinh 2027 — xem mượt mọi nền tảng YouTube, Facebook, Bilibili, TikTok, Douyin với phụ đề song ngữ, giọng Nam, Nữ và bộ giọng AI CapCut trực tiếp.",
       footer: "Chúc Mừng Giáng Sinh An Lành 2027",
-      docTitle: "Dịch Phim Live · Giáng Sinh 2027",
+      docTitle: "Quân Học Giỏi · Giáng Sinh 2027",
     },
     tet2027: {
       brandSub: "Xuân Đinh Mùi 2027",
       badge: "✦ Chúc Mừng Xuân Đinh Mùi 2027 · Rạp Phim Khai Xuân ✦",
       lead: "Rạp phim AI mùa Xuân Đinh Mùi 2027 — xem mượt mọi nền tảng YouTube, Facebook, Bilibili, TikTok, Douyin với phụ đề song ngữ, giọng Nam, Nữ và bộ giọng AI CapCut trực tiếp.",
       footer: "Chúc Mừng Năm Mới · Xuân Đinh Mùi 2027",
-      docTitle: "Dịch Phim Live · Tết Đinh Mùi 2027",
+      docTitle: "Quân Học Giỏi · Tết Đinh Mùi 2027",
     },
   };
 
@@ -407,6 +408,11 @@
     resizeFestiveCanvas();
     resetFestiveParticles();
     if (el.player.classList.contains("fs-rotated")) syncRotatedDimensions();
+    if (typeof syncAutoFsFill === "function") syncAutoFsFill();
+  }, { passive: true });
+  window.visualViewport?.addEventListener?.("resize", () => {
+    if (el.player.classList.contains("fs-rotated")) syncRotatedDimensions();
+    if (typeof syncAutoFsFill === "function") syncAutoFsFill();
   }, { passive: true });
 
   // ---------------- job, YouTube IFrame Player API & dual-audio state ----------------
@@ -435,9 +441,10 @@
   let previewAudio = null, previewBtnActive = null;
 
   let nativeTrack = null;
+  let nativeCueList = [];
   try {
-    nativeTrack = el.video.addTextTrack("subtitles", "Dịch Phim Live", "vi");
-    nativeTrack.mode = "disabled";
+    nativeTrack = el.video.addTextTrack("subtitles", "Quân Học Giỏi", "vi");
+    nativeTrack.mode = "hidden";
   } catch { /* ignore */ }
 
   function syncWatchingClass() {
@@ -553,6 +560,125 @@
     }
   }
 
+  // ---------------- Dịch tiêu đề gốc sang tiếng Việt & hiển thị ngay bên cạnh tiêu đề ----------------
+  const TITLE_TR_CACHE_KEY = "dpl-title-tr-cache-v1";
+  const titleTrCache = new Map();
+  const titleTrPending = new Set();
+  try {
+    const savedMap = JSON.parse(localStorage.getItem(TITLE_TR_CACHE_KEY) || "{}");
+    if (savedMap && typeof savedMap === "object") {
+      for (const [k, v] of Object.entries(savedMap)) titleTrCache.set(k, v);
+    }
+  } catch { /* ignore */ }
+
+  function saveTitleTrCache() {
+    try {
+      const entries = [...titleTrCache.entries()].slice(-120);
+      localStorage.setItem(TITLE_TR_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
+    } catch { /* ignore */ }
+  }
+
+  function cleanTitleText(s) {
+    return String(s || "").replace(/\s+/g, " ").trim();
+  }
+
+  function isTranslatableTitle(raw) {
+    const t = cleanTitleText(raw);
+    if (!t || t.length < 2) return false;
+    if (/^https?:\/\//i.test(t) || t === "Đang lấy thông tin…" || t === "Video") return false;
+    return true;
+  }
+
+  function getCachedTitleTr(origTitle, targetLang = "vi", knownTr = null) {
+    const raw = cleanTitleText(origTitle);
+    const tl = targetLang === "zh" ? "zh-CN" : (targetLang || "vi");
+    const key = `${tl}|${raw}`;
+    const kn = cleanTitleText(knownTr);
+    if (kn && kn.toLowerCase() !== raw.toLowerCase()) {
+      titleTrCache.set(key, kn);
+      return kn;
+    }
+    if (titleTrCache.has(key)) return titleTrCache.get(key) || null;
+    return null;
+  }
+
+  function requestTitleTranslation(origTitle, targetLang = "vi", onDone = null) {
+    const raw = cleanTitleText(origTitle);
+    if (!isTranslatableTitle(raw)) return;
+    const tl = targetLang === "zh" ? "zh-CN" : (targetLang || "vi");
+    const key = `${tl}|${raw}`;
+    if (titleTrCache.has(key) || titleTrPending.has(key)) return;
+    titleTrPending.add(key);
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(raw.slice(0, 280))}`;
+    fetch(url, { mode: "cors" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!Array.isArray(data)) return;
+        const srcLang = String(data[2] || "").toLowerCase();
+        const tr = cleanTitleText((data[0] || []).map((seg) => (seg && seg[0]) || "").join(""));
+        const norm = (x) => x.toLowerCase().replace(/[\s.!?…]+$/g, "");
+        const res = (!tr || srcLang === tl.toLowerCase() || norm(tr) === norm(raw)) ? null : tr.slice(0, 240);
+        titleTrCache.set(key, res);
+        saveTitleTrCache();
+        if (res && typeof onDone === "function") onDone(res);
+      })
+      .catch(() => {})
+      .finally(() => { titleTrPending.delete(key); });
+  }
+
+  function formatBilingualTitle(origTitle, trTitle) {
+    const orig = cleanTitleText(origTitle);
+    const tr = cleanTitleText(trTitle);
+    if (!orig) return tr || "";
+    if (!tr || tr.toLowerCase() === orig.toLowerCase()) return orig;
+    return `${orig} — ${tr}`;
+  }
+
+  function renderBilingualTitle(node, origTitle, trTitle) {
+    if (!node) return;
+    const orig = cleanTitleText(origTitle) || "…";
+    const tr = cleanTitleText(trTitle);
+    node.textContent = "";
+    node.append(document.createTextNode(orig));
+    if (tr && tr.toLowerCase() !== orig.toLowerCase()) {
+      const sep = document.createElement("span");
+      sep.className = "title-tr-sep";
+      sep.textContent = "—";
+      const trEl = document.createElement("span");
+      trEl.className = "title-tr";
+      trEl.textContent = tr;
+      node.append(sep, trEl);
+    }
+    node.title = formatBilingualTitle(orig, tr);
+  }
+
+  function applyTranslatedTitleEverywhere(origTitle, trTitle) {
+    const raw = cleanTitleText(origTitle);
+    const tr = cleanTitleText(trTitle);
+    if (!raw || !tr) return;
+    let changedHist = false;
+    for (const item of historyItems) {
+      if (cleanTitleText(item.title) === raw && !item.title_tr) {
+        item.title_tr = tr;
+        changedHist = true;
+      }
+    }
+    if (changedHist) {
+      saveLocalHistory();
+      renderHistoryUi();
+    }
+    if (job && job.info && cleanTitleText(job.info.title) === raw) {
+      if (!job.info.title_tr) job.info.title_tr = tr;
+      renderBilingualTitle(el.title, job.info.title, job.info.title_tr);
+      document.title = `${formatBilingualTitle(job.info.title, job.info.title_tr)} · Quân Học Giỏi`;
+      persistActiveJob(true);
+    } else if (recoveryItem && cleanTitleText(recoveryItem.title) === raw) {
+      recoveryItem.title_tr = tr;
+      renderBilingualTitle(el.title, recoveryItem.title, recoveryItem.title_tr);
+      document.title = `${formatBilingualTitle(recoveryItem.title, recoveryItem.title_tr)} · Quân Học Giỏi`;
+    }
+  }
+
   function loadActiveJobSnapshot() {
     try {
       const raw = JSON.parse(localStorage.getItem(ACTIVE_JOB_KEY) || "null");
@@ -565,15 +691,20 @@
     if (!job || !job.id) return;
     const curTime = started ? getPlayerTime() : (pendingSeekTime || 0);
     const info = job.info || {};
+    const existing = findHistoryEntry(job.id, job.url);
+    const resolvedTitle = info.title && info.title !== "Đang lấy thông tin…" ? info.title : (existing?.title || info.title || job.url);
+    const targetLang = (job.options && job.options.target_lang) || settings.target_lang || "vi";
+    const resolvedTitleTr = getCachedTitleTr(resolvedTitle, targetLang, info.title_tr || existing?.title_tr || null);
     const entry = {
       id: job.id,
       job_id: job.id,
       url: job.url,
-      title: info.title && info.title !== "Đang lấy thông tin…" ? info.title : (findHistoryEntry(job.id, job.url)?.title || info.title || job.url),
-      thumbnail: info.thumbnail || findHistoryEntry(job.id, job.url)?.thumbnail || null,
-      extractor: info.extractor || findHistoryEntry(job.id, job.url)?.extractor || "Web",
+      title: resolvedTitle,
+      title_tr: resolvedTitleTr || null,
+      thumbnail: info.thumbnail || existing?.thumbnail || null,
+      extractor: info.extractor || existing?.extractor || "Web",
       language: job.language || null,
-      target_lang: (job.options && job.options.target_lang) || settings.target_lang,
+      target_lang: targetLang,
       duration: info.duration || null,
       published_duration: Number(job.published_duration || 0),
       last_time: Number(Math.max(0, curTime).toFixed(1)),
@@ -598,10 +729,12 @@
     if (!entry || !entry.url) return;
     const keyId = entry.id || entry.job_id || "";
     const existing = findHistoryEntry(keyId, entry.url);
+    const mergedTitle = (entry.title && entry.title !== "Đang lấy thông tin…") ? entry.title : ((existing && existing.title) || entry.title || entry.url);
     const merged = {
       ...(existing || {}),
       ...entry,
-      title: (entry.title && entry.title !== "Đang lấy thông tin…") ? entry.title : ((existing && existing.title) || entry.title || entry.url),
+      title: mergedTitle,
+      title_tr: entry.title_tr || (existing && existing.title_tr) || getCachedTitleTr(mergedTitle, entry.target_lang || "vi") || null,
       thumbnail: entry.thumbnail || (existing && existing.thumbnail) || null,
       last_time: Math.max(0, Number(entry.last_time ?? (existing && existing.last_time) ?? 0)),
       published_duration: Math.max(Number(entry.published_duration || 0), Number((existing && existing.published_duration) || 0)),
@@ -630,6 +763,7 @@
           job_id: entry.job_id || entry.id || "",
           url: entry.url,
           title: entry.title || "Video",
+          title_tr: entry.title_tr || null,
           thumbnail: entry.thumbnail || null,
           extractor: entry.extractor || "Web",
           language: entry.language || null,
@@ -660,6 +794,10 @@
       // Máy chủ quản lý rạch ròi theo từng IP (Khách) hoặc từng Tài khoản → thay thẳng theo dữ liệu máy chủ
       historyItems = remote
         .filter((it) => it && it.url)
+        .map((it) => ({
+          ...it,
+          title_tr: it.title_tr || getCachedTitleTr(it.title, it.target_lang || "vi") || null,
+        }))
         .sort((a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0))
         .slice(0, 60);
       saveLocalHistory();
@@ -745,10 +883,15 @@
         const main = document.createElement("div");
         main.className = "history-main";
 
+        const rawT = item.title || item.url;
+        const trT = getCachedTitleTr(rawT, item.target_lang || "vi", item.title_tr);
+        if (!trT && isTranslatableTitle(rawT)) {
+          requestTitleTranslation(rawT, item.target_lang || "vi", (tr) => applyTranslatedTitleEverywhere(rawT, tr));
+        }
+
         const t = document.createElement("p");
         t.className = "history-title";
-        t.textContent = item.title || item.url;
-        t.title = item.title || item.url;
+        renderBilingualTitle(t, rawT, trT);
         t.addEventListener("click", () => resumeHistoryItem(item));
 
         const meta = document.createElement("div");
@@ -813,7 +956,9 @@
         info.className = "recent-info";
         const tt = document.createElement("span");
         tt.className = "recent-title";
-        tt.textContent = item.title || item.url;
+        const rawT = item.title || item.url;
+        const trT = getCachedTitleTr(rawT, item.target_lang || "vi", item.title_tr);
+        renderBilingualTitle(tt, rawT, trT);
         const mm = document.createElement("span");
         mm.className = "recent-meta";
         mm.textContent = [item.extractor || "Web", item.last_time > 2 ? `Tới ${fmt(item.last_time)}` : relTime(item.updated_at)].filter(Boolean).join(" · ");
@@ -2179,13 +2324,19 @@
     recoveryItem = saved;
     job = null;
     el.hero.hidden = true; el.watch.hidden = false; el.newBtn.hidden = false;
-    el.title.textContent = saved.title || saved.url;
-    document.title = `${saved.title || "Khôi phục video"} · Dịch Phim Live`;
+    const rawTitle = saved.title || saved.url;
+    const targetLang = saved.target_lang || settings.target_lang || "vi";
+    const trTitle = getCachedTitleTr(rawTitle, targetLang, saved.title_tr);
+    if (!trTitle && isTranslatableTitle(rawTitle)) {
+      requestTitleTranslation(rawTitle, targetLang, (tr) => applyTranslatedTitleEverywhere(rawTitle, tr));
+    }
+    renderBilingualTitle(el.title, rawTitle, trTitle);
+    document.title = `${formatBilingualTitle(rawTitle, trTitle) || "Khôi phục video"} · Quân Học Giỏi`;
     el.sub.textContent = [saved.extractor || "Web", saved.last_time > 2 ? `Mốc đã xem: ${fmt(saved.last_time)}` : "Sẵn sàng dịch lại"].join(" · ");
     el.stop.disabled = true; el.stop.textContent = "Chờ dịch tiếp";
     syncWatchVoiceUi("Chọn giọng sẵn sàng", "");
     setStatus({
-      title: saved.title || "Video đang xem trước đó",
+      title: formatBilingualTitle(saved.title, trTitle) || "Video đang xem trước đó",
       detail: "Máy chủ vừa khởi động lại nên phiên cũ không còn trong bộ nhớ tạm. Bấm «Dịch tiếp video này» để tiếp tục ngay mà không cần dán lại link.",
       resume: true,
       showHome: true,
@@ -2203,7 +2354,7 @@
       if (!job || job.id !== reqJobId) return;
       if (res.status === 404) {
         if (!started && job.url) {
-          const snap = loadActiveJobSnapshot() || { id: job.id, url: job.url, title: job.info?.title || job.url, thumbnail: job.info?.thumbnail, last_time: pendingSeekTime };
+          const snap = loadActiveJobSnapshot() || { id: job.id, url: job.url, title: job.info?.title || job.url, title_tr: job.info?.title_tr || null, thumbnail: job.info?.thumbnail, last_time: pendingSeekTime };
           openRecoveryView(snap);
         }
         return;
@@ -2231,6 +2382,7 @@
     const id = job && job.id;
     if (!id || d.id !== id) return;
     const prevTitle = job.info && job.info.title;
+    const prevTitleTr = job.info && job.info.title_tr;
     const prevMode = job.player_mode;
     job = d;
     if (d.player_mode === "youtube" && prevMode !== "youtube" && d.options && d.options.voice !== "off" && jobOrigOverride === null) {
@@ -2263,10 +2415,17 @@
     if (!liveVoiceBusy) syncWatchVoiceUi();
 
     const info = d.info || {};
-    el.title.textContent = info.title || "Đang lấy thông tin…";
-    document.title = info.title ? `${info.title} · Dịch Phim Live` : "Dịch Phim Live";
+    const rawTitle = info.title || "Đang lấy thông tin…";
+    const targetLang = (d.options && d.options.target_lang) || settings.target_lang || "vi";
+    const trTitle = getCachedTitleTr(rawTitle, targetLang, info.title_tr);
+    if (trTitle && !info.title_tr) info.title_tr = trTitle;
+    if (!trTitle && isTranslatableTitle(rawTitle)) {
+      requestTitleTranslation(rawTitle, targetLang, (tr) => applyTranslatedTitleEverywhere(rawTitle, tr));
+    }
+    renderBilingualTitle(el.title, rawTitle, trTitle);
+    document.title = info.title ? `${formatBilingualTitle(info.title, trTitle)} · Quân Học Giỏi` : "Quân Học Giỏi";
     if (info.thumbnail && !el.video.poster) el.video.poster = info.thumbnail;
-    if (info.title && info.title !== prevTitle) persistActiveJob(true);
+    if ((info.title && info.title !== prevTitle) || (trTitle && trTitle !== prevTitleTr)) persistActiveJob(true);
 
     el.sub.innerHTML = "";
     if (info.is_live) { const t = document.createElement("span"); t.className = "live-tag"; t.textContent = "LIVE"; el.sub.append(t); }
@@ -2940,9 +3099,10 @@
     setTimeout(poll, 350);
   });
 
-  // ---------------- toàn màn hình chuẩn tỷ lệ (không phóng to quá mức, hỗ trợ xoay ngang iPhone) ----------------
+  // ---------------- toàn màn hình tràn viền chuẩn xác (hỗ trợ Tràn viền / Vừa khung & xoay ngang iPhone) ----------------
   let nativeFsJoined = false;
   let nativeFsEnteredAt = 0;
+  let fsFillManual = null;
   const getNativeFsEl = () => document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
   const isPseudoFs = () => el.player.classList.contains("pseudo-fs");
   const isVideoOnlyFs = () => Boolean(el.video.webkitDisplayingFullscreen || getNativeFsEl() === el.video);
@@ -2958,6 +3118,51 @@
       }
     }, ms);
   }
+
+  function shouldAutoFillFs() {
+    let sw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    let sh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    if (el.player.classList.contains("fs-rotated")) [sw, sh] = [sh, sw];
+    if (!sw || !sh) return false;
+    const vw = el.video.videoWidth || 0;
+    const vh = el.video.videoHeight || 0;
+    if (!vw || !vh) return sw >= sh;
+    const sameOrient = (vw >= vh) === (sw >= sh);
+    if (!sameOrient) return false;
+    const vr = vw / vh;
+    const sr = sw / sh;
+    const ratioDiff = Math.max(sr / vr, vr / sr);
+    return ratioDiff <= 1.50;
+  }
+
+  function setFsFill(on) {
+    const fill = Boolean(on) && isAnyFs() && !isYtMode();
+    el.player.classList.toggle("fs-fill", fill);
+    if (el.fsFillBtn) {
+      el.fsFillBtn.classList.toggle("is-active", fill);
+      el.fsFillBtn.setAttribute("aria-pressed", String(fill));
+      el.fsFillBtn.title = fill ? "Đang phủ tràn viền — bấm để xem vừa khung" : "Bấm để phủ tràn viền toàn màn hình";
+    }
+    if (el.fsFillLabel) {
+      el.fsFillLabel.textContent = fill ? "Vừa khung" : "Tràn viền";
+    }
+  }
+
+  function syncAutoFsFill() {
+    if (!isAnyFs() || isYtMode()) {
+      setFsFill(false);
+      return;
+    }
+    setFsFill(fsFillManual !== null ? fsFillManual : shouldAutoFillFs());
+  }
+
+  el.fsFillBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const next = !el.player.classList.contains("fs-fill");
+    fsFillManual = next;
+    setFsFill(next);
+    revealControls(1800);
+  });
 
   function syncRotatedDimensions() {
     const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
@@ -2977,6 +3182,7 @@
       el.player.style.removeProperty("--fs-rot-h");
       el.fsRotateLabel.textContent = "Xoay ngang";
     }
+    syncAutoFsFill();
   }
 
   el.fsRotateBtn.addEventListener("click", (e) => {
@@ -2989,6 +3195,7 @@
     closeDrawer();
     try { document.activeElement?.blur?.(); } catch { /* ignore */ }
     window.scrollTo(0, 0);
+    fsFillManual = null;
     el.player.classList.add("pseudo-fs");
     document.documentElement.classList.add("fs-lock");
     document.body.classList.add("fs-lock");
@@ -2999,9 +3206,10 @@
   function exitPseudoFs() {
     nativeFsJoined = false;
     nativeFsEnteredAt = 0;
+    fsFillManual = null;
     clearTimeout(ctlTimer);
     setFsRotated(false);
-    el.player.classList.remove("pseudo-fs", "controls-visible");
+    el.player.classList.remove("pseudo-fs", "controls-visible", "fs-fill");
     document.documentElement.classList.remove("fs-lock");
     document.body.classList.remove("fs-lock");
     updateFsUi();
@@ -3010,6 +3218,7 @@
   async function exitAllFs() {
     nativeFsJoined = false;
     nativeFsEnteredAt = 0;
+    fsFillManual = null;
     try {
       if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen();
       else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
@@ -3081,12 +3290,26 @@
     el.toolbarFsLabel.textContent = active ? "Thoát toàn màn hình" : "Toàn màn hình";
     const showRotate = active && isPseudoFs() && window.innerWidth <= 900 && (window.innerHeight > window.innerWidth || el.player.classList.contains("fs-rotated"));
     el.fsRotateBtn.hidden = !showRotate;
+    if (el.fsFillBtn) {
+      el.fsFillBtn.hidden = !(active && !isYtMode() && !isVideoOnlyFs());
+    }
+    syncAutoFsFill();
     syncNativeTrackMode();
   }
 
   function clearNativeTrack() {
-    if (!nativeTrack || !nativeTrack.cues) return;
-    while (nativeTrack.cues.length > 0) nativeTrack.removeCue(nativeTrack.cues[0]);
+    if (!nativeTrack) return;
+    try {
+      // WebKit trả nativeTrack.cues === null khi mode === "disabled", khiến cue cũ bị nhân bản nhiều tầng khi zoom!
+      if (nativeTrack.mode === "disabled") nativeTrack.mode = "hidden";
+      if (nativeTrack.cues) {
+        while (nativeTrack.cues.length > 0) nativeTrack.removeCue(nativeTrack.cues[0]);
+      }
+      for (const oldCue of nativeCueList) {
+        try { nativeTrack.removeCue(oldCue); } catch { /* ignore */ }
+      }
+    } catch { /* ignore */ }
+    nativeCueList = [];
   }
 
   function rebuildNativeTrack() {
@@ -3096,13 +3319,44 @@
     clearNativeTrack();
     const m = settings.sub_mode;
     if (m === "off") { syncNativeTrackMode(); return; }
+    try { nativeTrack.mode = "hidden"; } catch { /* ignore */ }
+
+    const cleaned = [];
+    const seenNative = new Set();
     for (const c of cues) {
+      const start = Math.max(0, Number(c.start) || 0);
+      const rawEnd = Math.max(start + 0.25, Number(c.end) || (start + 2.5));
+      const tr = String(c.tr || "").replace(/\s+/g, " ").trim();
+      const og = String(c.text || "").replace(/\s+/g, " ").trim();
       const lines = [];
-      if ((m === "both" || m === "tr") && c.tr) lines.push(c.tr);
-      if ((m === "both" || m === "orig") && c.text) lines.push(c.text);
+      if ((m === "both" || m === "tr") && tr) lines.push(tr);
+      if ((m === "both" || m === "orig") && og && (m === "orig" || og.toLowerCase() !== tr.toLowerCase())) lines.push(og);
       if (!lines.length) continue;
+      const body = lines.join("\n");
+      const sig = `${Math.round(start * 20)}|${body}`;
+      if (seenNative.has(sig)) continue;
+      seenNative.add(sig);
+      cleaned.push({ start, end: rawEnd, body });
+    }
+    cleaned.sort((a, b) => a.start - b.start);
+
+    for (let i = 0; i < cleaned.length; i++) {
+      const cur = cleaned[i];
+      const nxt = cleaned[i + 1];
+      let end = cur.end;
+      if (nxt && end > nxt.start - 0.04) {
+        end = Math.max(cur.start + 0.2, nxt.start - 0.04);
+      }
+      if (end <= cur.start + 0.05) continue;
       try {
-        nativeTrack.addCue(new CueCtor(c.start, Math.max(c.start + 0.3, c.end), lines.join("\n")));
+        const cue = new CueCtor(cur.start, end, cur.body);
+        try {
+          cue.snapToLines = true;
+          cue.line = -1;
+          cue.align = "center";
+        } catch { /* ignore */ }
+        nativeTrack.addCue(cue);
+        nativeCueList.push(cue);
       } catch { /* ignore */ }
     }
     syncNativeTrackMode();
@@ -3112,16 +3366,18 @@
     const vidOnly = isVideoOnlyFs();
     el.subs.hidden = vidOnly;
     if (nativeTrack) {
-      nativeTrack.mode = (vidOnly && settings.sub_mode !== "off") ? "showing" : "disabled";
+      // Giữ "hidden" thay vì "disabled" để WebKit luôn xoá sạch cue cũ, tuyệt đối không chồng chữ khi phóng to
+      nativeTrack.mode = (vidOnly && settings.sub_mode !== "off") ? "showing" : "hidden";
     }
   }
 
   el.fsBtn.addEventListener("click", toggleFs);
   el.toolbarFsBtn.addEventListener("click", toggleFs);
   el.video.addEventListener("dblclick", (e) => { e.preventDefault(); toggleFs(); });
+  el.video.addEventListener("loadedmetadata", syncAutoFsFill);
   document.addEventListener("fullscreenchange", onNativeFsChange);
   document.addEventListener("webkitfullscreenchange", onNativeFsChange);
-  el.video.addEventListener("webkitbeginfullscreen", updateFsUi);
+  el.video.addEventListener("webkitbeginfullscreen", () => { rebuildNativeTrack(); updateFsUi(); });
   el.video.addEventListener("webkitendfullscreen", () => { updateFsUi(); syncDualAudio(true); });
 
   el.player.addEventListener("mousemove", () => revealControls(2200));

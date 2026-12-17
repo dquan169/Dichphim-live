@@ -920,3 +920,38 @@ async def transcribe_translate(audio_mp3: bytes, duration: float, target: str,
     if not whisper_available():
         raise GeminiError("Chưa cấu hình GEMINI_API_KEY và máy chủ chưa cài faster-whisper.")
     return await _whisper_transcribe_translate(audio_mp3, pcm_stereo, duration, target, context, title)
+
+
+_TITLE_CACHE: dict[tuple[str, str], str | None] = {}
+
+
+async def translate_title(title: str | None, target: str = "vi") -> str | None:
+    """Dịch nhanh tiêu đề video gốc sang tiếng Việt (hoặc ngôn ngữ đích) để hiển thị ngay bên cạnh tiêu đề gốc."""
+    raw = (title or "").strip()
+    if not raw or len(raw) < 2 or raw.lower().startswith(("http://", "https://")) or raw == "Đang lấy thông tin…":
+        return None
+    tl = "zh-CN" if target == "zh" else (target or "vi")
+    key = (raw, tl)
+    if key in _TITLE_CACHE:
+        return _TITLE_CACHE[key]
+    try:
+        async with httpx.AsyncClient(timeout=6.0) as hc:
+            r = await hc.get(
+                "https://translate.googleapis.com/translate_a/single",
+                params={"client": "gtx", "sl": "auto", "tl": tl, "dt": "t", "q": raw[:280]},
+            )
+        if r.status_code != 200:
+            return None
+        data = r.json()
+        src_lang = str(data[2] or "").lower() if len(data) > 2 else ""
+        tr = "".join(seg[0] for seg in (data[0] or []) if seg and seg[0]).strip()
+        if not tr or src_lang == tl.lower() or tr.lower().strip(" .!?") == raw.lower().strip(" .!?"):
+            res = None
+        else:
+            res = tr[:240]
+        if len(_TITLE_CACHE) > 200:
+            _TITLE_CACHE.clear()
+        _TITLE_CACHE[key] = res
+        return res
+    except Exception:
+        return None

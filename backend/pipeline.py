@@ -104,6 +104,7 @@ class Job:
         self.ffmpeg_err = ""
         self.use_demucs = (self.opts.voice != "off" and self.opts.audio_mode == "separate"
                            and separation.available())
+        self._title_tr_started = False
         if not restored:
             self.write_playlist()
 
@@ -416,6 +417,16 @@ class Job:
             t.add_done_callback(self.tasks.discard)
         await asyncio.gather(*tasks, return_exceptions=True)
 
+    async def _translate_video_title(self) -> None:
+        raw_title = (self.info or {}).get("title")
+        if not raw_title or self.info.get("title_tr") or self._title_tr_started:
+            return
+        self._title_tr_started = True
+        tr = await translator.translate_title(raw_title, self.opts.target_lang)
+        if tr:
+            self.info["title_tr"] = tr
+            self.save_snapshot()
+
     # ---------- vòng đời ----------
     async def run(self) -> None:
         try:
@@ -424,6 +435,7 @@ class Job:
             self.status = "processing"
             self.message = "Đang nhận luồng video…"
             self.log(f"Nguồn: {info['extractor']} · {'LIVESTREAM' if info['is_live'] else 'video'} · {info['title']}")
+            asyncio.create_task(self._translate_video_title())
             self.save_snapshot()
             if self.active_engine == "whisper" and self.opts.engine == "auto":
                 self.log("Chưa có GEMINI_API_KEY → dùng chế độ Whisper + Dịch tự động miễn phí")

@@ -124,6 +124,7 @@ class HistoryUpsert(BaseModel):
     job_id: str = ""
     url: str = Field(min_length=4, max_length=2000)
     title: str = "Video"
+    title_tr: str | None = None
     thumbnail: str | None = None
     extractor: str = "Web"
     language: str | None = None
@@ -577,7 +578,10 @@ def _job(job_id: str) -> Job:
 
 @app.get("/api/jobs/{job_id}")
 async def get_job(job_id: str, since: int = 0):
-    return _job(job_id).to_dict(since)
+    job = _job(job_id)
+    if (job.info or {}).get("title") and not job.info.get("title_tr") and not getattr(job, "_title_tr_started", False):
+        asyncio.create_task(job._translate_video_title())
+    return job.to_dict(since)
 
 
 @app.post("/api/jobs/{job_id}/voice")
