@@ -683,7 +683,7 @@ body.fs-lock .stage {
 .wvb-slot.is-dimmed { opacity: .42; }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: var(--radius-sm); background: var(--bg-2); box-shadow: 0 0 0 1px var(--line) inset; }
-input[type="range"] { accent-color: var(--accent); width: 120px; }
+input[type="range"] { accent-color: var(--accent); width: 120px; touch-action: none; cursor: pointer; }
 .kbd-hint { font-size: 12px; color: var(--text-3); margin-left: auto; }
 .kbd-hint kbd {
   padding: 2px 6px; border-radius: 5px; font-family: inherit; font-size: 11px; color: var(--text-2);

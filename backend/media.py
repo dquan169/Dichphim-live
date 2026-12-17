@@ -199,15 +199,39 @@ async def encode_mp3(pcm: np.ndarray, out_path: Path, mono: bool = False, bitrat
     tmp.replace(out_path)
 
 
-def trim_silence(pcm: np.ndarray, thresh: float = 0.0035, pad: float = 0.045) -> np.ndarray:
+def trim_silence(pcm: np.ndarray, thresh: float = 0.004, pad: float = 0.015) -> np.ndarray:
     if len(pcm) == 0:
         return pcm
     amp = np.abs(pcm).max(axis=1)
     idx = np.where(amp > thresh)[0]
     if len(idx) == 0:
         return pcm[:0]
-    p = int(pad * SR)
-    return pcm[max(0, idx[0] - p): min(len(pcm), idx[-1] + p)].copy()
+    p_lead = int(pad * SR)
+    p_tail = int(max(pad, 0.03) * SR)
+    return pcm[max(0, idx[0] - p_lead): min(len(pcm), idx[-1] + p_tail)].copy()
+
+
+def master_voice_pcm(voice: np.ndarray, target_rms: float = 0.20, peak_limit: float = 0.94) -> np.ndarray:
+    """Chuẩn hoá độ lớn giọng thuyết minh chuẩn phát thanh (-14 dB RMS hoạt động) với soft-limiter mượt,
+    đảm bảo tiếng thuyết minh luôn rõ nét, nổi trội hơn hẳn âm thanh nền mà không bị rè/vỡ tiếng.
+    """
+    if len(voice) == 0:
+        return voice
+    amp = np.abs(voice).max(axis=1)
+    active = amp > 0.012
+    if not np.any(active):
+        return voice
+    active_rms = float(np.sqrt(np.mean(voice[active] ** 2)))
+    if active_rms < 1e-4:
+        return voice
+    gain = float(np.clip(target_rms / active_rms, 0.95, 3.2))
+    out = (voice * gain).astype(np.float32)
+    # Soft-knee tanh limiter giữ độ ấm và tránh vỡ tiếng khi kéo âm lượng lớn
+    pk = float(np.abs(out).max())
+    if pk > peak_limit:
+        drive = 1.0 / peak_limit
+        out = (np.tanh(out * drive) * peak_limit).astype(np.float32)
+    return out
 
 
 def fade_out(pcm: np.ndarray, seconds: float = 0.08) -> np.ndarray:
@@ -218,7 +242,7 @@ def fade_out(pcm: np.ndarray, seconds: float = 0.08) -> np.ndarray:
     return pcm
 
 
-def shape_voice_clip(pcm: np.ndarray, fade_in_s: float = 0.018, fade_out_s: float = 0.055) -> np.ndarray:
+def shape_voice_clip(pcm: np.ndarray, fade_in_s: float = 0.012, fade_out_s: float = 0.042) -> np.ndarray:
     """Vuốt mượt đầu và cuối mỗi câu thoại thuyết minh bằng đường cong cosine để không bị gắt hoặc khựng."""
     if len(pcm) == 0:
         return pcm
@@ -234,12 +258,12 @@ def shape_voice_clip(pcm: np.ndarray, fade_in_s: float = 0.018, fade_out_s: floa
     return out
 
 
-def duck(audio: np.ndarray, spans: list[tuple[float, float]], level: float = 0.50) -> np.ndarray:
-    """Giảm nhẹ âm thanh gốc trong các khoảng có lời thoại (khi không dùng tách giọng AI)."""
+def duck(audio: np.ndarray, spans: list[tuple[float, float]], level: float = 0.28) -> np.ndarray:
+    """Giảm mượt âm thanh gốc trong các khoảng có lời thoại để giọng thuyết minh nổi bật rõ ràng."""
     n = len(audio)
     env = np.ones(n, dtype=np.float32)
     for s, e in spans:
-        a, b = max(0, int((s - 0.12) * SR)), min(n, int((e + 0.15) * SR))
+        a, b = max(0, int((s - 0.14) * SR)), min(n, int((e + 0.18) * SR))
         env[a:b] = level
     k = int(0.14 * SR)
     if n > k > 0:

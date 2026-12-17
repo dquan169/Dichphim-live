@@ -325,10 +325,11 @@ async def synth_fit(
     tone: str = "normal",
     ai_fx: str | None = None,
 ) -> np.ndarray:
-    """Tổng hợp câu thuyết minh uyển chuyển bám nhịp lời gốc."""
-    avail = max(avail, 0.55)
-    orig = max(0.45, orig_dur if orig_dur is not None else avail)
-    target_slot = min(avail, max(orig * 1.05, min(avail, orig + 0.48)))
+    """Tổng hợp câu thuyết minh uyển chuyển bám sát nhịp lời gốc, không bị trễ dồn về sau."""
+    avail = max(avail, 0.45)
+    orig = max(0.38, orig_dur if orig_dur is not None else avail)
+    # Bám sát khung giờ gốc (+0.12s tối đa thay vì +0.48s) để câu sau không bao giờ bị đẩy trễ dây chuyền
+    target_slot = min(avail, max(orig * 1.02, min(avail, orig + 0.12)))
 
     st = DUB_STYLES.get(dub_style, DUB_STYLES["natural"])
     tone_rate, _, _ = TONE_PROSODY.get(tone or "normal", TONE_PROSODY["normal"])
@@ -337,14 +338,14 @@ async def synth_fit(
     est = _estimate_natural_duration(text, lang)
     est_with_pref = est / max(0.75, 1.0 + pref_rate / 100.0)
 
-    if est_with_pref < orig * 0.72 and orig >= 2.0 and not ai_fx:
-        slow = int(round((est / (orig * 0.88) - 1.0) * 100))
-        rate = max(-14, min(pref_rate, slow))
-    elif est_with_pref > target_slot * 1.03:
-        needed = int(math.ceil((est / target_slot - 1.0) * 90))
-        rate = min(34, max(pref_rate, needed))
+    if est_with_pref < orig * 0.68 and orig >= 2.2 and not ai_fx:
+        slow = int(round((est / (orig * 0.85) - 1.0) * 100))
+        rate = max(-10, min(pref_rate, slow))
+    elif est_with_pref > target_slot * 0.98:
+        needed = int(math.ceil((est / target_slot - 1.0) * 98))
+        rate = min(42, max(pref_rate, needed))
     else:
-        rate = max(-14, min(22, pref_rate))
+        rate = max(-10, min(26, pref_rate))
 
     pcm = await _synth(text, voice, rate=rate, pitch_hz=pitch_hz)
     if len(pcm) == 0:
@@ -354,12 +355,12 @@ async def synth_fit(
         pcm = await media.apply_ai_voice_fx(pcm, ai_fx)
 
     d = len(pcm) / SR
-    if d > avail * 1.06:
-        tempo = min(d / avail, 1.24)
-        if tempo > 1.03:
+    if d > avail * 1.01:
+        tempo = min(d / avail, 1.32)
+        if tempo > 1.02:
             pcm = await media.atempo(pcm, tempo)
 
-    max_len = int((avail + 0.22) * SR)
+    max_len = int((avail + 0.06) * SR)
     if len(pcm) > max_len:
         pcm = pcm[:max_len].copy()
     return media.shape_voice_clip(pcm)

@@ -606,9 +606,12 @@ class Job:
             if pcm is None or len(pcm) == 0:
                 continue
             dubbed_count += 1
-            off = int(lines[k]["start"] * SR)
+            # Bám sát mốc bắt đầu lời gốc (sớm nhẹ 50ms để phản hồi tức thì, không bị cảm giác chậm nhịp)
+            lead_start = max(0.0, float(lines[k]["start"]) - 0.05) if lines[k]["start"] >= 0.06 else float(lines[k]["start"])
+            off = int(lead_start * SR)
             if off < cursor:
-                shifted = min(cursor, off + int(0.30 * SR))
+                # Chỉ dịch tối đa 0.10s (thay vì 0.30s) và crossfade êm để tuyệt đối không trễ dồn các câu sau!
+                shifted = min(cursor, off + int(0.10 * SR))
                 if shifted < cursor:
                     ov = cursor - shifted
                     w = np.linspace(1.0, 0.0, ov, dtype=np.float32)[:, None]
@@ -616,17 +619,17 @@ class Job:
                 off = shifted
             end = min(n_samples, off + len(pcm))
             if end > off:
-                dyn = float(np.clip((max(float(lines[k].get("rms", 0.06)), 0.015) / max(med_rms, 0.02)) ** 0.32, 0.82, 1.16))
+                dyn = float(np.clip((max(float(lines[k].get("rms", 0.06)), 0.015) / max(med_rms, 0.02)) ** 0.25, 0.88, 1.14))
                 t_scale = tts.tone_volume_scale(lines[k].get("tone", "normal"))
                 clip = pcm[: end - off]
                 if end - off < len(pcm):
-                    clip = media.fade_out(clip.copy(), seconds=0.05)
-                voice[off:end] += clip * (0.96 * dyn * t_scale)
-                cursor = end + int(0.02 * SR)
+                    clip = media.fade_out(clip.copy(), seconds=0.04)
+                voice[off:end] += clip * (dyn * t_scale)
+                cursor = end + int(0.01 * SR)
 
+        if dubbed_count > 0:
+            voice = media.master_voice_pcm(voice, target_rms=0.21, peak_limit=0.94)
         v_peak = float(np.abs(voice).max()) if len(voice) else 0.0
-        if v_peak > 0.98:
-            voice *= 0.98 / v_peak
         has_voice = dubbed_count > 0 and v_peak > 1e-4
         return voice, synth_results, has_voice
 
@@ -862,7 +865,7 @@ class Job:
                 if pcm is not None and len(pcm) > 0
             ]
             if opts_snap.audio_mode == "duck" and ok_spans:
-                bg = media.duck(audio, ok_spans, level=0.52)
+                bg = media.duck(audio, ok_spans, level=0.28)
             else:
                 bg = audio.copy()
 
