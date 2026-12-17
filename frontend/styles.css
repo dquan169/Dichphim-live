@@ -505,6 +505,12 @@ body.fs-lock .stage {
 .player:-webkit-full-screen.fs-fill video {
   object-fit: cover !important;
 }
+.player.pseudo-fs.fs-fill-gentle video,
+.player:fullscreen.fs-fill-gentle video,
+.player:-webkit-full-screen.fs-fill-gentle video {
+  object-fit: contain !important;
+  transform: scale(1.14) !important;
+}
 @media (orientation: portrait) {
   .player.pseudo-fs:not(.fs-rotated) .yt-host iframe,
   .player:fullscreen:not(.fs-rotated) .yt-host iframe {
@@ -537,31 +543,36 @@ body.fs-lock .stage {
 }
 
 .subs {
-  position: absolute; left: 50%; bottom: 11%; transform: translateX(-50%); width: min(92%, 1100px);
-  display: flex; flex-direction: column; align-items: center; gap: .3em; pointer-events: none; text-align: center;
-  font-size: calc(clamp(14px, 2.2vw, 28px) * var(--sub-scale)); transition: bottom .25s ease; z-index: 3;
+  position: absolute; left: 50%; bottom: 10%; transform: translateX(-50%); width: min(96%, 1120px);
+  display: flex; flex-direction: column; align-items: center; gap: .22em; pointer-events: none; text-align: center;
+  font-size: calc(clamp(12.5px, 1.75vw, 23px) * var(--sub-scale)); transition: bottom .25s ease; z-index: 3;
 }
 .player:fullscreen .subs,
 .player:-webkit-full-screen .subs,
 .player.pseudo-fs .subs {
-  width: min(88%, 980px);
-  font-size: calc(clamp(15px, 2.3vw, 36px) * var(--sub-scale));
-  bottom: max(18px, 5%);
+  width: min(94%, 1060px);
+  font-size: calc(clamp(13.5px, 1.9vw, 28px) * var(--sub-scale));
+  bottom: max(16px, 4.5%);
 }
 .player.controls-visible .subs { bottom: 16%; }
 .player:fullscreen.controls-visible .subs,
 .player:-webkit-full-screen.controls-visible .subs,
 .player.pseudo-fs.controls-visible .subs {
-  bottom: max(68px, 17%);
+  bottom: max(64px, 16%);
 }
-.subs p { margin: 0; max-width: 100%; }
+/* Đảm bảo phụ đề trên video luôn gọn đúng 1 hàng chữ duy nhất, không bao giờ tràn 2–4 dòng che phim */
+.subs p {
+  margin: 0; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .subs p:empty { display: none; }
 .subs span {
-  padding: .08em .45em; border-radius: .25em; background: hsl(0 0% 0% / .68);
+  display: inline;
+  padding: .09em .48em; border-radius: .28em; background: hsl(0 0% 0% / .72);
   -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
-.sub-tr { font-weight: 700; color: #fff; line-height: 1.45; text-shadow: 0 2px 6px hsl(0 0% 0% / .85); }
-.sub-orig { font-size: .68em; font-weight: 500; color: hsl(44 92% 82%); line-height: 1.5; text-shadow: 0 1px 4px hsl(0 0% 0% / .9); }
+.sub-tr { font-weight: 700; color: #fff; line-height: 1.38; text-shadow: 0 2px 6px hsl(0 0% 0% / .88); }
+.sub-orig { font-size: .68em; font-weight: 500; color: hsl(44 92% 82%); line-height: 1.4; text-shadow: 0 1px 4px hsl(0 0% 0% / .9); }
 .subs.fade p { animation: subin .18s ease both; }
 
 .player-status {

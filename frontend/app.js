@@ -7,8 +7,8 @@
     voice: "auto", female_voice: "hoaimy", male_voice: "namminh", ai_voice: "ai_review", dub_style: "natural",
     dub_speed: 1.0,
     audio_mode: "separate", chunk_seconds: "15",
-    target_lang: "vi", sub_mode: "both", sub_size: "100",
-    dub_vol: 120, orig_vol: 35, vol_v2: true,
+    target_lang: "vi", sub_mode: "tr", sub_size: "100",
+    dub_vol: 135, orig_vol: 20, vol_v2: true, vol_v3: true, sub_v2: true,
     theme: "tet2027", fx: true,
   };
   const NEED_SEGMENTS = 1;
@@ -164,14 +164,19 @@
     rawSavedSettings = JSON.parse(localStorage.getItem("dpl-settings") || "{}");
     if (rawSavedSettings && typeof rawSavedSettings === "object") Object.assign(settings, rawSavedSettings);
   } catch { /* ignore */ }
-  // Nâng cấp tự động cân bằng âm lượng từ bản cũ (gốc 80% > thuyết minh 100%) sang bản mới (thuyết minh 120% nổi rõ hơn gốc 35%)
-  if (!rawSavedSettings.vol_v2) {
-    if (!Number.isFinite(+rawSavedSettings.orig_vol) || +rawSavedSettings.orig_vol >= 60) settings.orig_vol = 35;
-    if (!Number.isFinite(+rawSavedSettings.dub_vol) || +rawSavedSettings.dub_vol <= 105) settings.dub_vol = 120;
+  // Nâng cấp tự động cân bằng âm lượng (thuyết minh 135% nổi rõ, âm gốc 20% dịu nền) & phụ đề gọn 1 dòng tiếng Việt
+  if (!rawSavedSettings.vol_v3) {
+    if (!Number.isFinite(+rawSavedSettings.orig_vol) || +rawSavedSettings.orig_vol >= 30) settings.orig_vol = 20;
+    if (!Number.isFinite(+rawSavedSettings.dub_vol) || +rawSavedSettings.dub_vol <= 125) settings.dub_vol = 135;
     settings.vol_v2 = true;
+    settings.vol_v3 = true;
   }
-  settings.dub_vol = Number.isFinite(+settings.dub_vol) ? Math.max(0, Math.min(200, +settings.dub_vol)) : 120;
-  settings.orig_vol = Number.isFinite(+settings.orig_vol) ? Math.max(0, Math.min(100, +settings.orig_vol)) : 35;
+  if (!rawSavedSettings.sub_v2) {
+    if (!rawSavedSettings.sub_mode || rawSavedSettings.sub_mode === "both") settings.sub_mode = "tr";
+    settings.sub_v2 = true;
+  }
+  settings.dub_vol = Number.isFinite(+settings.dub_vol) ? Math.max(0, Math.min(200, +settings.dub_vol)) : 135;
+  settings.orig_vol = Number.isFinite(+settings.orig_vol) ? Math.max(0, Math.min(100, +settings.orig_vol)) : 20;
   settings.dub_speed = Number.isFinite(+settings.dub_speed)
     ? Math.round(Math.max(0.75, Math.min(1.50, +settings.dub_speed)) * 100) / 100
     : 1.0;
@@ -409,6 +414,7 @@
     resetFestiveParticles();
     if (el.player.classList.contains("fs-rotated")) syncRotatedDimensions();
     if (typeof syncAutoFsFill === "function") syncAutoFsFill();
+    if (typeof rebuildDisplayCues === "function" && cues.length) rebuildDisplayCues();
   }, { passive: true });
   window.visualViewport?.addEventListener?.("resize", () => {
     if (el.player.classList.contains("fs-rotated")) syncRotatedDimensions();
@@ -1301,19 +1307,22 @@
   }
 
   const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // Trên iOS 17+, Safari hỗ trợ ManagedMediaSource nên Hls.isSupported() trả true, nhưng el.video.volume VẪN bị Apple khoá cố định 100%!
+  // Do đó mọi thiết bị iOS bắt buộc phát âm nền qua WebAudio origGain + tắt tiếng phần cứng <video> để thanh chỉnh âm gốc ăn mượt 0–100%!
+  const useWebAudioOrig = () => Boolean(usingNativeHls || IS_IOS);
   let dubCompressor = null;
 
   // Đường cong cảm nhận tai người (logarit/lũy thừa) để mỗi nấc kéo âm lượng đều thay đổi rõ rệt & mượt mà
   function origPerceptualGain(pct) {
     const p = Math.max(0, Math.min(100, Number(pct) || 0));
     if (p <= 0) return 0;
-    return Math.pow(p / 100, 1.85);
+    return Math.pow(p / 100, 2.2);
   }
   function dubPerceptualGain(pct) {
     const p = Math.max(0, Math.min(200, Number(pct) || 0));
     if (p <= 0) return 0;
-    // Khuếch đại thuyết minh qua limiter mềm để 100% đã to rõ hơn tiếng gốc và kéo lên 150-200% tăng lực rõ rệt không rè
-    return Math.pow(p / 100, 1.35) * 1.65;
+    // Khuếch đại rõ rệt từng nấc 0% → 200% (chỉ dùng limiter bảo vệ đỉnh -2dB để không bóp mất sự khác biệt âm lượng)
+    return Math.pow(p / 100, 1.35) * 1.85;
   }
 
   function setGainSmooth(param, target) {
@@ -1324,7 +1333,7 @@
       try {
         param.cancelScheduledValues(now);
         param.setValueAtTime(param.value, now);
-        param.linearRampToValueAtTime(val, now + 0.025);
+        param.linearRampToValueAtTime(val, now + 0.02);
       } catch {
         param.value = val;
       }
@@ -1345,11 +1354,11 @@
         origGain.connect(audioCtx.destination);
         if (typeof audioCtx.createDynamicsCompressor === "function") {
           dubCompressor = audioCtx.createDynamicsCompressor();
-          dubCompressor.threshold.value = -14;
-          dubCompressor.knee.value = 12;
-          dubCompressor.ratio.value = 4.5;
-          dubCompressor.attack.value = 0.003;
-          dubCompressor.release.value = 0.12;
+          dubCompressor.threshold.value = -2;
+          dubCompressor.knee.value = 6;
+          dubCompressor.ratio.value = 4;
+          dubCompressor.attack.value = 0.002;
+          dubCompressor.release.value = 0.08;
           dubGain.connect(dubCompressor);
           dubCompressor.connect(masterScale);
         } else {
@@ -1362,7 +1371,7 @@
       }
     }
     // KHÔNG gắn createMediaElementSource(el.video) để tránh trình duyệt đóng băng đồng hồ <video> ở 0:00 khi AudioContext tạm treo.
-    // Desktop/Android (hls.js) điều chỉnh âm lượng gốc trực tiếp qua el.video.volume; iOS Safari (Native HLS) dùng kênh bg_*.mp3 qua origGain.
+    // Desktop/Android (hls.js) điều chỉnh âm lượng gốc trực tiếp qua el.video.volume; toàn bộ iOS Safari dùng kênh bg_*.mp3 qua origGain.
     mediaTapReady = false;
     if (fromGesture && audioCtx && audioCtx.state === "suspended") {
       audioCtx.resume().then(() => { updateAudioUnlockBanner(); applyAudioGains(); syncDualAudio(true); }).catch(() => {});
@@ -1387,20 +1396,21 @@
     if (isYtMode() && ytPlayer && ytReady) {
       try {
         const ytVol = Math.round(Math.max(0, Math.min(100, oGain * 100)));
-        if (origPct <= 0 || (IS_IOS && origPct <= 20)) {
+        if (origPct <= 0 || (IS_IOS && origPct <= 25)) {
           ytPlayer.mute();
         } else {
           ytPlayer.unMute();
           ytPlayer.setVolume(Math.max(1, ytVol));
         }
       } catch { /* ignore */ }
-    } else if (usingNativeHls) {
-      // Trên iOS Safari Native HLS: nếu kênh nền WebAudio bg đang chạy thì luôn tắt tiếng phần cứng <video> để origGain điều khiển mượt 0–100%;
-      // nếu bg chưa kịp tải, tắt ngay <video> khi kéo xuống thấp để không bị tiếng gốc dội to 100%!
-      if (activeBgNode) {
+    } else if (useWebAudioOrig()) {
+      // Trên mọi máy iOS (kể cả iOS 17+ dùng hls.js ManagedMediaSource): el.video.volume bị Apple khoá 100%,
+      // nên luôn tắt tiếng phần cứng <video> khi WebAudio đang chạy (hoặc khi kéo nhỏ tiếng gốc) để origGain chỉnh mượt 0–100%!
+      const audioRunning = Boolean(audioCtx && audioCtx.state === "running");
+      if (activeBgNode || (audioRunning && job && job.dual_audio)) {
         el.video.muted = true;
       } else {
-        el.video.muted = origMuted || origPct <= 15;
+        el.video.muted = origMuted || origPct <= 25;
       }
     } else {
       try {
@@ -1438,7 +1448,7 @@
 
   el.dubMuteBtn.addEventListener("click", () => {
     ensureAudioContext(true);
-    if (!dubMuted && Number(settings.dub_vol) === 0) settings.dub_vol = 120;
+    if (!dubMuted && Number(settings.dub_vol) === 0) settings.dub_vol = 135;
     else dubMuted = !dubMuted;
     save();
     renderVolumeUi();
@@ -1448,7 +1458,7 @@
     ensureAudioContext(true);
     if (!origMuted && effectiveOrigVol() === 0) {
       jobOrigOverride = null;
-      if (Number(settings.orig_vol) === 0) settings.orig_vol = 35;
+      if (Number(settings.orig_vol) === 0) settings.orig_vol = 20;
     } else {
       origMuted = !origMuted;
     }
@@ -1462,7 +1472,12 @@
     syncDualAudio(true);
   });
 
-  // Không gắn listener volumechange ngược vào applyAudioGains để tránh vòng lặp ghi đè GainNode khi kéo thanh âm lượng
+  // Giữ khoá mute phần cứng trên iOS nếu native fullscreen cố bật lại tiếng gốc 100% khi kênh nền WebAudio bg đang chạy
+  el.video.addEventListener("volumechange", () => {
+    if (useWebAudioOrig() && !isYtMode() && activeBgNode && !el.video.muted) {
+      el.video.muted = true;
+    }
+  });
 
   const unlockOnGesture = () => {
     if (audioCtx && audioCtx.state === "suspended") {
@@ -1692,6 +1707,7 @@
       save(); renderSettings();
       if (seg.dataset.name === "sub_mode") {
         lastCueKey = null;
+        rebuildDisplayCues();
         rebuildNativeTrack();
       }
     });
@@ -2292,23 +2308,25 @@
 
   let pollInFlight = false;
   let seenCueKeys = new Set();
+  let displayCues = [];
 
   function openJob(data, { resumeTime = 0 } = {}) {
     resetPlayer();
     recoveryItem = null;
-    job = data; cues = []; seenCueKeys = new Set(); started = false; activeIdx = -1; lastStatus = null;
+    job = data; cues = []; displayCues = []; seenCueKeys = new Set(); started = false; activeIdx = -1; lastStatus = null;
     pendingSeekTime = Number(resumeTime || 0);
     pollInFlight = false;
     dubMuted = false; origMuted = false;
     if (data.options && data.options.voice === "off") jobOrigOverride = 100;
     else if (data.options && data.options.audio_mode === "mute") jobOrigOverride = 0;
-    else if (data.player_mode === "youtube" || (data.options && data.options.audio_mode === "duck")) jobOrigOverride = Math.min(Number(settings.orig_vol), 35);
+    else if (data.player_mode === "youtube" || (data.options && data.options.audio_mode === "duck")) jobOrigOverride = Math.min(Number(settings.orig_vol), 25);
     else jobOrigOverride = null;
 
     history.replaceState(null, "", `#job=${data.id}`);
     el.hero.hidden = true; el.watch.hidden = false; el.newBtn.hidden = false;
     el.transcript.innerHTML = '<li class="empty">Lời thoại sẽ xuất hiện ở đây khi các đoạn đầu tiên được dịch xong.</li>';
-    el.logs.innerHTML = ""; el.stop.disabled = false; el.stop.textContent = "Dừng dịch";
+    el.logs.innerHTML = "";
+    el.stop.disabled = false; el.stop.textContent = "Tạm dừng dịch"; el.stop.className = "btn btn-ghost btn-danger";
     updateDownloadLink();
     renderVolumeUi();
     syncWatchVoiceUi();
@@ -2333,7 +2351,7 @@
     renderBilingualTitle(el.title, rawTitle, trTitle);
     document.title = `${formatBilingualTitle(rawTitle, trTitle) || "Khôi phục video"} · Quân Học Giỏi`;
     el.sub.textContent = [saved.extractor || "Web", saved.last_time > 2 ? `Mốc đã xem: ${fmt(saved.last_time)}` : "Sẵn sàng dịch lại"].join(" · ");
-    el.stop.disabled = true; el.stop.textContent = "Chờ dịch tiếp";
+    el.stop.disabled = false; el.stop.textContent = "Tiếp tục dịch"; el.stop.className = "btn btn-primary";
     syncWatchVoiceUi("Chọn giọng sẵn sàng", "");
     setStatus({
       title: formatBilingualTitle(saved.title, trTitle) || "Video đang xem trước đó",
@@ -2386,7 +2404,7 @@
     const prevMode = job.player_mode;
     job = d;
     if (d.player_mode === "youtube" && prevMode !== "youtube" && d.options && d.options.voice !== "off" && jobOrigOverride === null) {
-      jobOrigOverride = Math.min(Number(settings.orig_vol), 35);
+      jobOrigOverride = Math.min(Number(settings.orig_vol), 25);
       renderVolumeUi();
     }
 
@@ -2403,6 +2421,7 @@
       if (added) {
         cues.sort((a, b) => a.start - b.start);
         renderTranscript();
+        rebuildDisplayCues();
         rebuildNativeTrack();
       } else {
         unlockPlayableCues(d.published_duration || 0);
@@ -2454,13 +2473,15 @@
     if (d.status === "error") {
       const needsAuth = /cookies|đăng nhập|bot|API_KEY/i.test(d.error || "");
       setStatus({ title: "Không dịch được video này", detail: d.error, error: true, retry: true, showCfg: needsAuth, showHome: true });
-      return finishControls();
+      return syncStopResumeBtn();
     }
     if (!started) {
       if (d.published >= Math.min(NEED_SEGMENTS, d.segments_total || NEED_SEGMENTS) || (d.published > 0 && d.status !== "processing")) {
         startPlayer();
       } else if (d.status === "resolving") {
         setStatus({ title: "Đang lấy link video…", detail: "Đang kết nối tới nền tảng gốc", progress: null });
+      } else if (d.status === "paused") {
+        setStatus({ title: "Đã tạm dừng dịch", detail: "Bấm «Tiếp tục dịch» bên dưới video để tiếp tục dịch ngay.", progress: null });
       } else if (d.status === "processing") {
         const total = d.segments_total ? `/${d.segments_total}` : "";
         setStatus({
@@ -2477,8 +2498,8 @@
         setStatus({ title: "Không nhận được nội dung", detail: "Luồng video kết thúc trước khi có đoạn nào được xử lý.", error: true, retry: true, showHome: true });
       }
     }
-    if (d.status !== lastStatus && ["done", "stopped"].includes(d.status)) {
-      finishControls();
+    syncStopResumeBtn();
+    if (d.status !== lastStatus && ["done", "stopped", "paused"].includes(d.status)) {
       persistActiveJob(true);
       if (started && !el.status.classList.contains("error") && el.playBtn.hidden) hideStatus();
     }
@@ -2486,10 +2507,22 @@
     if (d.warning && d.status === "processing" && !started) el.statusDetail.textContent += ` (Cảnh báo: ${d.warning.slice(0, 160)})`;
   }
 
-  function finishControls() {
+  function syncStopResumeBtn() {
     if (!job) return;
-    el.stop.disabled = true;
-    el.stop.textContent = job.status === "done" ? "Đã dịch xong" : job.status === "stopped" ? "Đã dừng" : "Đã dừng do lỗi";
+    const st = job.status;
+    if (st === "done") {
+      el.stop.disabled = true;
+      el.stop.textContent = "Đã dịch xong";
+      el.stop.className = "btn btn-ghost";
+    } else if (st === "paused" || st === "stopped" || st === "error") {
+      el.stop.disabled = false;
+      el.stop.textContent = "Tiếp tục dịch";
+      el.stop.className = "btn btn-primary";
+    } else {
+      el.stop.disabled = false;
+      el.stop.textContent = "Tạm dừng dịch";
+      el.stop.className = "btn btn-ghost btn-danger";
+    }
   }
 
   // ---------------- dual-audio buffer prefetch & sample-locked playback ----------------
@@ -2585,7 +2618,7 @@
           fetchStemBuffer(job.id, "voice", s.i, voiceBuffers, ver, s.vf || "");
         }
       }
-      if (usingNativeHls && !isYtMode() && !(bgBuffers.get(s.i) instanceof AudioBuffer)) {
+      if (useWebAudioOrig() && !isYtMode() && !(bgBuffers.get(s.i) instanceof AudioBuffer)) {
         fetchStemBuffer(job.id, "bg", s.i, bgBuffers, 1);
       }
     }
@@ -2689,14 +2722,14 @@
       }
     }
 
-    // --- Kênh âm thanh gốc/nhạc nền riêng cho iOS Safari (Native HLS) ---
-    if (usingNativeHls && !isYtMode()) {
+    // --- Kênh âm thanh gốc/nhạc nền riêng qua WebAudio origGain cho toàn bộ máy iOS (kể cả iOS 17+ ManagedMediaSource) ---
+    if (useWebAudioOrig() && !isYtMode()) {
+      el.video.muted = true;
       const needBgRestart = force || !activeBgNode || activeBgSeg !== segMeta.i;
       if (needBgRestart) {
         const bBuf = bgBuffers.get(segMeta.i);
         const bgOffset = Math.max(0, offset + Math.min(0.14, Math.max(0, Number(audioCtx.outputLatency || audioCtx.baseLatency || 0))));
         if (bBuf instanceof AudioBuffer && bgOffset < bBuf.duration - 0.03) {
-          el.video.muted = true;
           stopBgNode();
           const bSrc = audioCtx.createBufferSource();
           bSrc.buffer = bBuf;
@@ -2713,8 +2746,6 @@
             }
           };
         } else if (!bBuf) {
-          // Tắt tiếng <video> nếu người dùng kéo nhỏ âm thanh gốc trong lúc bg_XXXXX.mp3 đang tải để không bị dội tiếng gốc 100%
-          el.video.muted = origMuted || effectiveOrigVol() <= 15;
           fetchStemBuffer(job.id, "bg", segMeta.i, bgBuffers, 1);
         }
       }
@@ -3079,7 +3110,7 @@
     if (isAnyFs()) await exitAllFs();
     if (job) persistActiveJob(true);
     clearActiveJobSnapshot();
-    if (job && ["resolving", "processing"].includes(job.status)) fetch(api(`/api/jobs/${job.id}/stop`), { method: "POST" }).catch(() => {});
+    if (job && ["resolving", "processing", "paused"].includes(job.status)) fetch(api(`/api/jobs/${job.id}/stop`), { method: "POST" }).catch(() => {});
     job = null; recoveryItem = null; resetPlayer();
     history.replaceState(null, "", location.pathname);
     const copy = THEME_COPY[settings.theme] || THEME_COPY.tet2027;
@@ -3093,13 +3124,71 @@
     if (!el.watch.hidden) { e.preventDefault(); goHome(); }
   });
   el.stop.addEventListener("click", async () => {
-    if (!job) return;
-    el.stop.disabled = true; el.stop.textContent = "Đang dừng…";
-    await fetch(api(`/api/jobs/${job.id}/stop`), { method: "POST" }).catch(() => {});
-    setTimeout(poll, 350);
+    ensureAudioContext(true);
+    if (!job) {
+      if (recoveryItem && recoveryItem.url) {
+        const targetUrl = recoveryItem.url;
+        const seekTo = Number(recoveryItem.last_time || 0);
+        el.stop.disabled = true; el.stop.textContent = "Đang tiếp tục…";
+        await createJob(targetUrl, { resumeTime: seekTo });
+      }
+      return;
+    }
+    const st = job.status;
+    if (st === "done") return;
+
+    // 1. Đang dịch → Tạm dừng dịch (có nút Tiếp tục dịch ngay sau đó!)
+    if (st === "resolving" || st === "processing") {
+      el.stop.disabled = true;
+      el.stop.textContent = "Đang tạm dừng…";
+      clearTimeout(pollTimer);
+      try {
+        let r = await fetch(api(`/api/jobs/${job.id}/pause`), { method: "POST" });
+        if (r.ok) {
+          const d = await r.json().catch(() => null);
+          if (d && d.id === job.id) {
+            update(d);
+          } else {
+            job.status = "paused";
+          }
+        } else {
+          // Dự phòng khi máy chủ backend chưa cập nhật endpoint /pause: gọi /stop nhưng vẫn mở nút «Tiếp tục dịch»!
+          await fetch(api(`/api/jobs/${job.id}/stop`), { method: "POST" }).catch(() => {});
+          job.status = "stopped";
+        }
+      } catch {
+        job.status = "stopped";
+      }
+      syncStopResumeBtn();
+      persistActiveJob(true);
+      return;
+    }
+
+    // 2. Đang tạm dừng / đã dừng / lỗi → Tiếp tục dịch ngay!
+    if (st === "paused" || st === "stopped" || st === "error") {
+      el.stop.disabled = true;
+      el.stop.textContent = "Đang tiếp tục…";
+      if (st === "paused") {
+        try {
+          const r = await fetch(api(`/api/jobs/${job.id}/resume`), { method: "POST" });
+          if (r.ok) {
+            const d = await r.json().catch(() => null);
+            if (d && d.resumed && d.job) {
+              update(d.job);
+              syncStopResumeBtn();
+              poll();
+              return;
+            }
+          }
+        } catch { /* rơi xuống tạo phiên dịch tiếp ở đúng mốc đang xem */ }
+      }
+      const resumeUrl = job.url;
+      const resumeAt = started ? getPlayerTime() : Number(pendingSeekTime || 0);
+      await createJob(resumeUrl, { resumeTime: resumeAt });
+    }
   });
 
-  // ---------------- toàn màn hình tràn viền chuẩn xác (hỗ trợ Tràn viền / Vừa khung & xoay ngang iPhone) ----------------
+  // ---------------- toàn màn hình chuẩn xác (ẩn sạch thanh Safari trên iPhone + Tràn viền an toàn không zoom quá cỡ) ----------------
   let nativeFsJoined = false;
   let nativeFsEnteredAt = 0;
   let fsFillManual = null;
@@ -3119,29 +3208,37 @@
     }, ms);
   }
 
-  function shouldAutoFillFs() {
+  function getFsAspectInfo() {
     let sw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
     let sh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     if (el.player.classList.contains("fs-rotated")) [sw, sh] = [sh, sw];
-    if (!sw || !sh) return false;
-    const vw = el.video.videoWidth || 0;
-    const vh = el.video.videoHeight || 0;
-    if (!vw || !vh) return sw >= sh;
+    const vw = el.video.videoWidth || 16;
+    const vh = el.video.videoHeight || 9;
+    if (!sw || !sh || !vw || !vh) return { sameOrient: false, ratioDiff: 99 };
     const sameOrient = (vw >= vh) === (sw >= sh);
-    if (!sameOrient) return false;
     const vr = vw / vh;
     const sr = sw / sh;
-    const ratioDiff = Math.max(sr / vr, vr / sr);
-    return ratioDiff <= 1.50;
+    return { sameOrient, ratioDiff: Math.max(sr / vr, vr / sr) };
+  }
+
+  function shouldAutoFillFs() {
+    // Chỉ tự động phủ tràn viền khi thực sự ở chế độ Native Fullscreen (không bị thanh địa chỉ trình duyệt ép dẹt khung hình)
+    if (!getNativeFsEl()) return false;
+    const { sameOrient, ratioDiff } = getFsAspectInfo();
+    return sameOrient && ratioDiff <= 1.32;
   }
 
   function setFsFill(on) {
     const fill = Boolean(on) && isAnyFs() && !isYtMode();
-    el.player.classList.toggle("fs-fill", fill);
+    const { sameOrient, ratioDiff } = getFsAspectInfo();
+    const safeCover = fill && sameOrient && ratioDiff <= 1.35;
+    const gentleZoom = fill && !safeCover;
+    el.player.classList.toggle("fs-fill", safeCover);
+    el.player.classList.toggle("fs-fill-gentle", gentleZoom);
     if (el.fsFillBtn) {
       el.fsFillBtn.classList.toggle("is-active", fill);
       el.fsFillBtn.setAttribute("aria-pressed", String(fill));
-      el.fsFillBtn.title = fill ? "Đang phủ tràn viền — bấm để xem vừa khung" : "Bấm để phủ tràn viền toàn màn hình";
+      el.fsFillBtn.title = fill ? "Đang phóng gọn viền — bấm để xem vừa khung chuẩn" : "Bấm để phủ gọn viền màn hình";
     }
     if (el.fsFillLabel) {
       el.fsFillLabel.textContent = fill ? "Vừa khung" : "Tràn viền";
@@ -3158,7 +3255,8 @@
 
   el.fsFillBtn?.addEventListener("click", (e) => {
     e.stopPropagation();
-    const next = !el.player.classList.contains("fs-fill");
+    const currentlyFilled = el.player.classList.contains("fs-fill") || el.player.classList.contains("fs-fill-gentle");
+    const next = !currentlyFilled;
     fsFillManual = next;
     setFsFill(next);
     revealControls(1800);
@@ -3209,7 +3307,7 @@
     fsFillManual = null;
     clearTimeout(ctlTimer);
     setFsRotated(false);
-    el.player.classList.remove("pseudo-fs", "controls-visible", "fs-fill");
+    el.player.classList.remove("pseudo-fs", "controls-visible", "fs-fill", "fs-fill-gentle");
     document.documentElement.classList.remove("fs-lock");
     document.body.classList.remove("fs-lock");
     updateFsUi();
@@ -3241,10 +3339,21 @@
       return;
     }
 
-    enterPseudoFs();
-
     const fsEnabled = document.fullscreenEnabled !== false && document.webkitFullscreenEnabled !== false;
     const req = fsEnabled && (el.player.requestFullscreen || el.player.webkitRequestFullscreen || el.player.msRequestFullscreen);
+
+    // Trên iPhone Safari, Fullscreen API không hỗ trợ thẻ <div> mà chỉ hỗ trợ trình phát toàn màn hình gốc <video>.webkitEnterFullscreen()
+    // Gọi trực tiếp webkitEnterFullscreen() để ẨN HOÀN TOÀN thanh địa chỉ, thanh tab Safari và mọi tác vụ thừa!
+    if (!req && !isYtMode() && typeof el.video.webkitEnterFullscreen === "function") {
+      try {
+        rebuildNativeTrack();
+        el.video.webkitEnterFullscreen();
+        return;
+      } catch { /* dự phòng xuống pseudo-fs nếu video chưa kịp tải metadata */ }
+    }
+
+    enterPseudoFs();
+
     if (req) {
       try {
         const p = req.call(el.player);
@@ -3294,7 +3403,107 @@
       el.fsFillBtn.hidden = !(active && !isYtMode() && !isVideoOnlyFs());
     }
     syncAutoFsFill();
+    rebuildDisplayCues();
     syncNativeTrackMode();
+  }
+
+  // ---------------- Tách phụ đề thông minh: luôn hiển thị gọn ĐÚNG 1 HÀNG CHỮ duy nhất ----------------
+  function splitTextToSingleLineChunks(text, maxChars = 36) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    if (clean.length <= maxChars) return [clean];
+
+    // Ưu tiên ngắt theo dấu câu tự nhiên (. ? ! ; : , — …) trước
+    const rawParts = clean.split(/(?<=[.!?;:,—…])\s+/).filter(Boolean);
+    const pieces = [];
+    for (const part of rawParts) {
+      if (part.length <= maxChars) {
+        pieces.push(part);
+      } else {
+        // Chia đều đoạn dài thành n hàng gần bằng nhau để mỗi hàng <= maxChars, không bị rớt chữ lẻ
+        const words = part.split(/\s+/);
+        const nLines = Math.max(2, Math.ceil(part.length / maxChars));
+        const targetLen = Math.ceil(part.length / nLines);
+        let cur = "";
+        for (const w of words) {
+          if (!cur) { cur = w; continue; }
+          if ((cur.length + 1 + w.length) <= maxChars && (cur.length < targetLen || (cur.length + 1 + w.length) <= targetLen + 5)) {
+            cur += " " + w;
+          } else {
+            pieces.push(cur);
+            cur = w;
+          }
+        }
+        if (cur) pieces.push(cur);
+      }
+    }
+    // Ghép nhẹ 2 mảnh quá ngắn liên tiếp nếu tổng vẫn <= maxChars
+    const merged = [];
+    for (const p of pieces) {
+      if (merged.length && (merged[merged.length - 1].length + 1 + p.length) <= maxChars) {
+        merged[merged.length - 1] += " " + p;
+      } else {
+        merged.push(p);
+      }
+    }
+    return merged.length ? merged : [clean.slice(0, maxChars)];
+  }
+
+  function distributeChunksOverTime(chunks, start, end) {
+    if (!chunks.length) return [];
+    const dur = Math.max(0.35, end - start);
+    if (chunks.length === 1) return [{ start, end: start + dur, text: chunks[0] }];
+    const weights = chunks.map((s) => Math.max(4, s.length));
+    const totalW = weights.reduce((a, b) => a + b, 0);
+    const out = [];
+    let cursor = start;
+    for (let k = 0; k < chunks.length; k++) {
+      const sliceDur = (k === chunks.length - 1) ? Math.max(0.22, (start + dur) - cursor) : Math.max(0.22, (dur * weights[k]) / totalW);
+      const segEnd = (k === chunks.length - 1) ? Math.max(cursor + 0.22, start + dur) : Math.min(start + dur - 0.04, cursor + sliceDur);
+      out.push({ start: cursor, end: segEnd, text: chunks[k] });
+      cursor = segEnd;
+    }
+    return out;
+  }
+
+  function rebuildDisplayCues() {
+    const pw = el.player?.clientWidth || window.innerWidth || 800;
+    const maxChars = pw < 520 ? 34 : pw < 860 ? 46 : 56;
+    const m = settings.sub_mode;
+    const built = [];
+
+    for (let idx = 0; idx < cues.length; idx++) {
+      const c = cues[idx];
+      const start = Math.max(0, Number(c.start) || 0);
+      const rawEnd = Math.max(start + 0.35, Number(c.end) || (start + 2.5));
+      const tr = String(c.tr || "").replace(/\s+/g, " ").trim();
+      const og = String(c.text || "").replace(/\s+/g, " ").trim();
+      const primary = m === "orig" ? og : (tr || og);
+      const chunks = splitTextToSingleLineChunks(primary, maxChars);
+      if (!chunks.length) continue;
+      const timed = distributeChunksOverTime(chunks, start, rawEnd);
+      const ogChunks = (m === "both" && og && og.toLowerCase() !== tr.toLowerCase())
+        ? splitTextToSingleLineChunks(og, Math.max(28, maxChars - 4))
+        : [];
+      for (let k = 0; k < timed.length; k++) {
+        const ogIdx = ogChunks.length ? Math.min(ogChunks.length - 1, Math.floor((k * ogChunks.length) / timed.length)) : -1;
+        built.push({
+          start: timed[k].start,
+          end: timed[k].end,
+          tr: m === "orig" ? "" : timed[k].text,
+          text: m === "orig" ? timed[k].text : (ogIdx >= 0 ? ogChunks[ogIdx] : ""),
+          origIdx: idx,
+        });
+      }
+    }
+    built.sort((a, b) => a.start - b.start);
+    for (let i = 0; i < built.length - 1; i++) {
+      if (built[i].end > built[i + 1].start - 0.02) {
+        built[i].end = Math.max(built[i].start + 0.18, built[i + 1].start - 0.02);
+      }
+    }
+    displayCues = built;
+    lastCueKey = null;
   }
 
   function clearNativeTrack() {
@@ -3321,22 +3530,24 @@
     if (m === "off") { syncNativeTrackMode(); return; }
     try { nativeTrack.mode = "hidden"; } catch { /* ignore */ }
 
+    // Trong toàn màn hình gốc iOS: tách gọn tối đa 36 ký tự/đoạn & CHỈ hiện 1 hàng chữ duy nhất, không bao giờ che 3–4 hàng!
     const cleaned = [];
     const seenNative = new Set();
     for (const c of cues) {
       const start = Math.max(0, Number(c.start) || 0);
-      const rawEnd = Math.max(start + 0.25, Number(c.end) || (start + 2.5));
+      const rawEnd = Math.max(start + 0.35, Number(c.end) || (start + 2.5));
       const tr = String(c.tr || "").replace(/\s+/g, " ").trim();
       const og = String(c.text || "").replace(/\s+/g, " ").trim();
-      const lines = [];
-      if ((m === "both" || m === "tr") && tr) lines.push(tr);
-      if ((m === "both" || m === "orig") && og && (m === "orig" || og.toLowerCase() !== tr.toLowerCase())) lines.push(og);
-      if (!lines.length) continue;
-      const body = lines.join("\n");
-      const sig = `${Math.round(start * 20)}|${body}`;
-      if (seenNative.has(sig)) continue;
-      seenNative.add(sig);
-      cleaned.push({ start, end: rawEnd, body });
+      const primary = m === "orig" ? og : (tr || og);
+      if (!primary) continue;
+      const chunks = splitTextToSingleLineChunks(primary, 36);
+      const timed = distributeChunksOverTime(chunks, start, rawEnd);
+      for (const seg of timed) {
+        const sig = `${Math.round(seg.start * 20)}|${seg.text}`;
+        if (seenNative.has(sig)) continue;
+        seenNative.add(sig);
+        cleaned.push({ start: seg.start, end: seg.end, body: seg.text });
+      }
     }
     cleaned.sort((a, b) => a.start - b.start);
 
@@ -3344,8 +3555,8 @@
       const cur = cleaned[i];
       const nxt = cleaned[i + 1];
       let end = cur.end;
-      if (nxt && end > nxt.start - 0.04) {
-        end = Math.max(cur.start + 0.2, nxt.start - 0.04);
+      if (nxt && end > nxt.start - 0.03) {
+        end = Math.max(cur.start + 0.18, nxt.start - 0.03);
       }
       if (end <= cur.start + 0.05) continue;
       try {
@@ -3377,8 +3588,8 @@
   el.video.addEventListener("loadedmetadata", syncAutoFsFill);
   document.addEventListener("fullscreenchange", onNativeFsChange);
   document.addEventListener("webkitfullscreenchange", onNativeFsChange);
-  el.video.addEventListener("webkitbeginfullscreen", () => { rebuildNativeTrack(); updateFsUi(); });
-  el.video.addEventListener("webkitendfullscreen", () => { updateFsUi(); syncDualAudio(true); });
+  el.video.addEventListener("webkitbeginfullscreen", () => { rebuildNativeTrack(); updateFsUi(); applyAudioGains(); });
+  el.video.addEventListener("webkitendfullscreen", () => { updateFsUi(); applyAudioGains(); syncDualAudio(true); });
 
   el.player.addEventListener("mousemove", () => revealControls(2200));
   el.player.addEventListener("touchstart", () => revealControls(2500), { passive: true });
@@ -3410,9 +3621,9 @@
       e.preventDefault(); toggleFs();
     } else if (e.key === "s" || e.key === "S") {
       e.preventDefault();
-      const order = ["both", "tr", "orig", "off"];
+      const order = ["tr", "both", "orig", "off"];
       settings.sub_mode = order[(order.indexOf(settings.sub_mode) + 1) % order.length];
-      save(); renderSettings(); lastCueKey = null; rebuildNativeTrack();
+      save(); renderSettings(); lastCueKey = null; rebuildDisplayCues(); rebuildNativeTrack();
     } else if (e.key === "ArrowLeft" && started) {
       seekMedia(Math.max(0, getPlayerTime() - 5));
     } else if (e.key === "ArrowRight" && started && job) {
@@ -3422,10 +3633,10 @@
   });
 
   // ---------------- phụ đề & lời thoại ----------------
-  function findCue(t) {
-    let lo = 0, hi = cues.length - 1, ans = -1;
-    while (lo <= hi) { const m = (lo + hi) >> 1; if (cues[m].start <= t) { ans = m; lo = m + 1; } else hi = m - 1; }
-    return ans >= 0 && t <= cues[ans].end + 0.35 ? ans : -1;
+  function findDisplayCue(t) {
+    let lo = 0, hi = displayCues.length - 1, ans = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (displayCues[m].start <= t) { ans = m; lo = m + 1; } else hi = m - 1; }
+    return ans >= 0 && t <= displayCues[ans].end + 0.18 ? ans : -1;
   }
 
   function setLine(p, text) {
@@ -3438,16 +3649,16 @@
     stepFestiveCanvas(now);
     if (job && started) {
       const t = getPlayerTime();
-      const i = findCue(t);
+      const i = findDisplayCue(t);
       const key = `${i}|${settings.sub_mode}`;
       if (key !== lastCueKey) {
         lastCueKey = key;
-        const c = cues[i];
+        const c = displayCues[i];
         const m = settings.sub_mode;
         setLine(el.subTr, c && (m === "both" || m === "tr") ? c.tr : "");
         setLine(el.subOrig, c && (m === "both" || m === "orig") ? c.text : "");
         el.subs.classList.remove("fade"); void el.subs.offsetWidth; el.subs.classList.add("fade");
-        highlight(i);
+        highlight(c ? c.origIdx : -1);
       }
       if (now - lastAudioSyncCheck > 120) {
         lastAudioSyncCheck = now;

@@ -94,6 +94,9 @@ class Job:
         self.t_first = None
         self.processed_seconds = 0.0
         self.stopped = restored
+        self.paused = False
+        self._pause_event = asyncio.Event()
+        self._pause_event.set()
         self.proc = None
         self.pipe_proc = None
         self.proc_paused = False
@@ -195,14 +198,14 @@ class Job:
 
     @property
     def active(self) -> bool:
-        return self.status in ("resolving", "processing")
+        return self.status in ("resolving", "processing", "paused")
 
     def _done_count(self) -> int:
         return sum(1 for s in self.segments if s["status"] in ("done", "failed"))
 
     def _sync_backpressure(self) -> None:
         """Tạm dừng ffmpeg trên VOD khi đã cắt trước >=5 đoạn để nhường 100% CPU cho AI & Demucs."""
-        if not self.proc or self.proc.returncode is not None or self.info.get("is_live"):
+        if self.paused or not self.proc or self.proc.returncode is not None or self.info.get("is_live"):
             return
         pending = len(self.segments) - self._done_count()
         try:
@@ -216,12 +219,13 @@ class Job:
             self.proc_paused = False
 
     def _resume_proc(self) -> None:
-        if self.proc and self.proc_paused and self.proc.returncode is None:
-            try:
-                os.kill(self.proc.pid, signal.SIGCONT)
-            except ProcessLookupError:
-                pass
-            self.proc_paused = False
+        for p in (self.proc, self.pipe_proc):
+            if p and p.returncode is None:
+                try:
+                    os.kill(p.pid, signal.SIGCONT)
+                except ProcessLookupError:
+                    pass
+        self.proc_paused = False
 
     def write_playlist(self, final: bool = False) -> None:
         max_dur = max(
@@ -340,7 +344,9 @@ class Job:
         self.save_snapshot()
 
         async def _proc_yt_seg(seg: dict) -> None:
+            await self._pause_event.wait()
             async with self.sem:
+                await self._pause_event.wait()
                 if self.stopped:
                     return
                 i = seg["index"]
@@ -500,8 +506,39 @@ class Job:
                     except ProcessLookupError:
                         pass
 
+    async def pause(self) -> None:
+        if self.stopped or self.status not in ("resolving", "processing"):
+            return
+        self.paused = True
+        self._pause_event.clear()
+        for p in (self.proc, self.pipe_proc):
+            if p and p.returncode is None:
+                try:
+                    os.kill(p.pid, signal.SIGSTOP)
+                except ProcessLookupError:
+                    pass
+        self.proc_paused = True
+        self.status = "paused"
+        self.message = "Đã tạm dừng dịch"
+        self.log("Đã tạm dừng dịch video (bấm «Tiếp tục dịch» để dịch tiếp)")
+        self.save_snapshot()
+
+    async def resume(self) -> bool:
+        if self.stopped or not self.paused:
+            return False
+        self.paused = False
+        self._resume_proc()
+        self.status = "processing"
+        self.message = "Đang tiếp tục dịch và lồng tiếng…"
+        self.log("Tiếp tục dịch video…")
+        self._pause_event.set()
+        self.save_snapshot()
+        return True
+
     async def stop(self) -> None:
         self.stopped = True
+        self.paused = False
+        self._pause_event.set()
         self._resume_proc()
         for p in (self.proc, self.pipe_proc):
             if p and p.returncode is None:
@@ -523,6 +560,9 @@ class Job:
     async def _watch_segments(self, waiter: asyncio.Task) -> None:
         csv, pos, buf = self.raw_dir / "segments.csv", 0, ""
         while True:
+            if self.paused and not self.stopped:
+                await asyncio.sleep(0.35)
+                continue
             finished = waiter.done()
             if csv.exists():
                 with open(csv) as f:
@@ -763,7 +803,9 @@ class Job:
 
     # ---------- xử lý từng đoạn ----------
     async def _process(self, seg: dict) -> None:
+        await self._pause_event.wait()
         async with self.sem:
+            await self._pause_event.wait()
             if self.stopped:
                 return
             i = seg["index"]
@@ -885,8 +927,10 @@ class Job:
                 for k, pcm in synth_results
                 if pcm is not None and len(pcm) > 0
             ]
-            if opts_snap.audio_mode == "duck" and ok_spans:
-                bg = media.duck(audio, ok_spans, level=0.28)
+            if opts_snap.audio_mode == "mute":
+                bg = np.zeros_like(audio)
+            elif opts_snap.audio_mode in ("duck", "separate") and ok_spans:
+                bg = media.duck(audio, ok_spans, level=0.20)
             else:
                 bg = audio.copy()
 

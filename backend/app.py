@@ -598,6 +598,20 @@ async def update_job_voice(job_id: str, body: UpdateJobVoice):
     )
 
 
+@app.post("/api/jobs/{job_id}/pause")
+async def pause_job(job_id: str):
+    job = _job(job_id)
+    await job.pause()
+    return job.to_dict(since=len(job.cues))
+
+
+@app.post("/api/jobs/{job_id}/resume")
+async def resume_job(job_id: str):
+    job = _job(job_id)
+    resumed = await job.resume()
+    return {"ok": True, "resumed": resumed, "job": job.to_dict(since=len(job.cues))}
+
+
 @app.post("/api/jobs/{job_id}/stop")
 async def stop_job(job_id: str):
     job = _job(job_id)

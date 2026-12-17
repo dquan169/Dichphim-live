@@ -158,7 +158,7 @@ CRITICAL RULE — NEVER SKIP ANY HUMAN VOICE:
    - ALL narrator / storyteller / documentary / review voice-overs (người kể chuyện, lời dẫn), even if soft or over loud background music.
    - ALL SINGING and SONG LYRICS (mọi đoạn hát, điệp khúc, nhạc phim OST, bài hát học ngoại ngữ, hát nền có lời) — translate every sung line cleanly without skipping ANY verse!
    Never output musical note symbols (♪, ♫) or brackets like [Music] in "text" or "translation".
-3. Split long monologues, narration, or song verses into natural breathing clauses of 1.5–5.5 seconds (one sentence or lyric line per item, never a 10+ second block). Timestamps must be within [0, {duration:.2f}], accurate to 0.1 s, non-overlapping, in chronological order.
+3. Split long monologues, narration, or song verses into short, crisp single-line breathing clauses of 1.2–4.0 seconds (ideally <= 12 words per item so subtitles fit cleanly on 1 single line, never a multi-sentence block). Timestamps must be within [0, {duration:.2f}], accurate to 0.1 s, non-overlapping, in chronological order.
 4. Translate each segment into {tgt} ready to be spoken aloud in the exact same time slot — concise, rhythmic, natural and emotionally faithful to the original speaker or singer.{viet}
 5. Identify each speaker/singer's apparent gender ("male", "female", or "unknown") and delivery tone ("normal", "calm", "excited", "angry", "sad", "whisper", or "narrator").
 
