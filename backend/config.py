@@ -39,6 +39,7 @@ X264_PRESET = os.getenv("X264_PRESET", "ultrafast")
 DEMUCS_MODEL = os.getenv("DEMUCS_MODEL", "htdemucs")
 DISABLE_DEMUCS = os.getenv("DISABLE_DEMUCS", "0") == "1"
 JOB_TTL_HOURS = float(os.getenv("JOB_TTL_HOURS", "24"))
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "500"))
 
 # Bảo mật chủ sở hữu & tên miền hợp lệ (ngăn web lạ nhúng hoặc ăn cắp API)
 SITE_SLUG = "dquan169-dichphim"
@@ -223,6 +224,7 @@ def public_settings() -> dict:
         "admin_locked": True,
         "site_slug": SITE_SLUG,
         "auth_providers": oauth_public_status(),
+        "max_upload_mb": MAX_UPLOAD_MB,
     }
 
 

@@ -4,15 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <title>Quân Học Giỏi · dquan169-dichphim – Phụ đề &amp; Thuyết minh AI trực tiếp</title>
-  <meta name="description" content="Cổng xem &amp; dịch phim trực tiếp Quân Học Giỏi (dquan169-dichphim): phụ đề song ngữ 1 hàng, tách nhạc nền AI, 25 giọng thuyết minh Nam, Nữ &amp; CapCut AI kèm tuỳ chỉnh tốc độ giọng đọc.">
+  <meta name="description" content="Cổng xem &amp; dịch phim trực tiếp Quân Học Giỏi (dquan169-dichphim): 41 giọng dịch CapCut AI, thuyết minh khớp khẩu hình, giữ nguyên âm thanh nền &amp; nhạc hát gốc.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <link rel="icon" type="image/png" href="./favicon.png?v=2027v">
-  <link rel="stylesheet" href="./styles.css?v=2027v">
+  <link rel="stylesheet" href="./styles.css?v=2027w">
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js" defer></script>
-  <script src="./app.js?v=2027v" defer></script>
+  <script src="./app.js?v=2027w" defer></script>
 </head>
 <body>
   <!-- Lớp hiệu ứng ánh sáng nền & Canvas hoạt hoạ tương tác theo 3 chủ đề (tắt hoàn toàn khi phát phim / toàn màn hình) -->
@@ -474,7 +474,7 @@
           </svg>
         </div>
         <div class="season-pill-row">
-          <span class="season-tagline" id="season-badge">Rạp Phim AI Thế Hệ Mới · 25 Giọng Thuyết Minh Sống Động</span>
+          <span class="season-tagline" id="season-badge">Rạp Phim AI Thế Hệ Mới · 41 Giọng Dịch CapCut Khớp Khẩu Hình</span>
           <div class="mobile-theme-switch" role="group" aria-label="Đổi 3 giao diện trên di động">
             <button type="button" class="theme-chip" data-theme-val="default">✦ Mặc định</button>
             <button type="button" class="theme-chip" data-theme-val="tet2027">🧧 Tết 2027</button>
@@ -484,24 +484,48 @@
       </div>
 
       <h1 id="hero-title">Dán link phim.<br>Thưởng thức ngay bằng tiếng Việt.</h1>
-      <p class="lead" id="hero-lead">Xem mượt mọi nền tảng YouTube, Bilibili, Facebook, TikTok, Douyin với phụ đề 1 hàng siêu gọn, tách nhạc nền AI và 25 giọng thuyết minh Nam, Nữ &amp; CapCut cực cuốn.</p>
+      <p class="lead" id="hero-lead">Xem mượt mọi nền tảng với 41 giọng dịch CapCut AI thuyết minh khớp khẩu hình, tự bỏ qua đoạn nhạc hát nền và chỉ tách riêng giọng nói — giữ nguyên 100% âm thanh nền sống động.</p>
 
       <div class="notice" id="config-notice" hidden></div>
 
       <form class="url-bar" id="url-form" autocomplete="off">
         <svg class="url-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <input id="url-input" type="text" required inputmode="url" spellcheck="false"
-               placeholder="Dán link hoặc nội dung chia sẻ từ YouTube, Bilibili, Facebook, TikTok, Douyin…"
+               placeholder="Dán link từ YouTube, Bilibili, Facebook, TikTok, Douyin, link .mp4/.m3u8…"
                aria-label="Link video">
+        <input id="upload-file-input" type="file"
+               accept="video/*,audio/*,.mp4,.mkv,.webm,.mov,.m4v,.avi,.ts,.mp3,.m4a,.wav,.ogg,.flac,.aac,.opus"
+               hidden>
         <button class="btn-paste" id="paste-url-btn" type="button" title="Dán nhanh đường dẫn từ bộ nhớ tạm">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1H9V5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span id="paste-url-label">Dán link</span>
+        </button>
+        <button class="btn-paste btn-upload" id="upload-file-btn" type="button" title="Tải tệp video hoặc âm thanh từ máy lên để dịch trực tiếp">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16.5v1.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="upload-file-label">Tải tệp</span>
         </button>
         <button class="btn btn-primary" id="submit-btn" type="submit">
           <span class="btn-label">Dịch ngay</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </form>
+
+      <!-- Khu vực kéo thả / tải tệp video & âm thanh cục bộ -->
+      <div class="upload-dropbar" id="upload-dropbar" role="button" tabindex="0"
+           aria-label="Kéo thả hoặc chọn tệp video, âm thanh từ thiết bị để dịch trực tiếp">
+        <div class="upload-drop-main">
+          <svg class="upload-drop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0-3.5 3.5M12 4l3.5 3.5M4 15.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="upload-drop-copy">
+            <strong>Hoặc kéo thả / tải tệp video, âm thanh từ máy</strong>
+            <span>MP4, MKV, WebM, MOV, MP3, M4A, WAV… (tối đa <b id="upload-max-mb">500</b> MB) · Dùng ngay khi trang ngoài chặn Cloudflare</span>
+          </div>
+        </div>
+        <span class="upload-drop-cta">Chọn tệp</span>
+        <div class="upload-progress-wrap" id="upload-progress-wrap" hidden>
+          <div class="upload-progress-track"><i id="upload-progress-bar"></i></div>
+          <span id="upload-progress-text">Đang tải tệp lên… 0%</span>
+        </div>
+      </div>
 
       <!-- Thanh nền tảng tương tác trẻ trung -->
       <div class="platform-pills" aria-label="Các nền tảng video hỗ trợ">
@@ -510,7 +534,8 @@
         <button type="button" class="platform-pill" data-platform="Facebook" data-hint="Dán link video / Reels Facebook (fb.watch/... hoặc facebook.com/reel/...)"><i class="pdot pd-fb"></i>Facebook</button>
         <button type="button" class="platform-pill" data-platform="TikTok" data-hint="Dán link video TikTok (tiktok.com/@.../video/... hoặc vt.tiktok.com/...)"><i class="pdot pd-tt"></i>TikTok</button>
         <button type="button" class="platform-pill" data-platform="Douyin" data-hint="Dán thẳng đoạn chia sẻ Douyin (v.douyin.com/...) — tự lọc link"><i class="pdot pd-dy"></i>Douyin</button>
-        <button type="button" class="platform-pill" data-platform="TED" data-hint="Dán link bài nói TED, Twitch, Archive.org và hơn 1.000 trang khác"><i class="pdot pd-more"></i>+1.000 nền tảng</button>
+        <button type="button" class="platform-pill" data-platform="Direct" data-hint="Dán link media trực tiếp (.mp4, .m3u8, .webm, .mp3...) hoặc Vimeo / Dailymotion / Twitch"><i class="pdot pd-direct"></i>Link trực tiếp</button>
+        <button type="button" class="platform-pill" data-platform="TED" data-hint="Dán link bài nói TED, Twitch, Vimeo, Archive.org và hơn 1.000 trang khác"><i class="pdot pd-more"></i>+1.000 nền tảng</button>
       </div>
 
       <div class="samples" aria-label="Video mẫu thử nhanh">
@@ -533,7 +558,7 @@
       <div class="fun-strip" id="fun-strip">
         <div class="fun-info">
           <span class="fun-icon" id="fun-icon" aria-hidden="true">🎬</span>
-          <span class="fun-countdown" id="fun-countdown">25 giọng AI &amp; CapCut · Phụ đề 1 hàng siêu gọn · Đổi giọng 0ms</span>
+          <span class="fun-countdown" id="fun-countdown">41 giọng dịch CapCut AI · Thuyết minh khớp khẩu hình · Giữ nguyên âm thanh nền</span>
         </div>
         <button type="button" class="fun-action-btn" id="fun-action-btn">
           <span id="fun-action-label">🎲 Gợi ý phim ngẫu nhiên</span>
@@ -557,7 +582,7 @@
             <button type="button" role="radio" data-value="auto" id="voice-auto" title="Kết hợp giọng Nam và Nữ theo từng nhân vật">Nam &amp; Nữ</button>
             <button type="button" role="radio" data-value="female" id="voice-female">Giọng nữ</button>
             <button type="button" role="radio" data-value="male" id="voice-male">Giọng nam</button>
-            <button type="button" role="radio" data-value="ai" id="voice-ai" title="Bộ giọng AI &amp; CapCut / TikTok">AI · CapCut</button>
+            <button type="button" role="radio" data-value="ai" id="voice-ai" title="Bộ 41 giọng dịch CapCut AI &amp; TikTok">41 CapCut AI</button>
             <button type="button" role="radio" data-value="off" id="voice-off">Chỉ phụ đề</button>
           </div>
         </div>
@@ -604,25 +629,64 @@
         </div>
 
         <div class="field" id="field-ai-voice">
-          <label class="field-label" for="ai-voice">Giọng thuyết minh AI &amp; CapCut</label>
+          <label class="field-label" for="ai-voice">41 Giọng dịch CapCut &amp; AI</label>
           <div class="voice-pick-row">
             <div class="select">
               <select id="ai-voice">
-                <option value="capcut_google">CapCut · Chị Google (Huyền thoại TikTok)</option>
-                <option value="ai_review">CapCut · Review Phim Hot (Nam tốc độ, cuốn)</option>
-                <option value="capcut_sweet">CapCut · Cô Gái Ngọt Ngào (Nữ dịu dàng)</option>
-                <option value="capcut_energetic">CapCut · Cô Nàng Hoạt Bát (Nữ năng động)</option>
-                <option value="capcut_warm_guy">CapCut · Chàng Trai Ấm Áp (Nam ngôn tình)</option>
-                <option value="capcut_funny">CapCut · Thanh Niên Hài Hước (Nam lầy lội)</option>
-                <option value="capcut_chibi">CapCut · Em Bé Dễ Thương (Bé gái / Chibi)</option>
-                <option value="capcut_cartoon">CapCut · Sóc Chuột / Hoạt Hình (Vui nhộn)</option>
-                <option value="capcut_mystery">CapCut · Kể Chuyện Đêm Khuya (Trầm ma mị)</option>
-                <option value="ai_studio">CapCut · MC Phòng Thu Nữ (Tin tức sắc nét)</option>
-                <option value="ai_multilingual">CapCut · AI Đa Vai Siêu Mượt (Tự phân Nam/Nữ)</option>
-                <option value="ai_digital">CapCut · Robot / Kỹ Thuật Số (Sci-Fi)</option>
+                <optgroup label="Phổ biến &amp; Review Phim (8)">
+                  <option value="capcut_google">CapCut · Chị Google (Huyền thoại TikTok)</option>
+                  <option value="ai_review" selected>CapCut · Review Phim Hot (Nam tốc độ, cuốn)</option>
+                  <option value="capcut_review_new">CapCut · Review Phim New (Nữ cuốn, nhịp nhanh)</option>
+                  <option value="capcut_review_2">CapCut · Review Phim 2 (Nữ kể chuyện hồi hộp)</option>
+                  <option value="capcut_review_3">CapCut · Review Phim 3 (Nữ sắc sảo, kịch tính)</option>
+                  <option value="capcut_energetic">CapCut · Cô Gái Hoạt Ngôn (Nữ trẻ, đối đáp nhanh)</option>
+                  <option value="capcut_confident_guy">CapCut · Thanh Niên Tự Tin (Nam trẻ, năng lượng)</option>
+                  <option value="ai_multilingual">CapCut · AI Đa Vai Siêu Mượt (Tự phân Nam/Nữ)</option>
+                </optgroup>
+                <optgroup label="Nữ CapCut (9)">
+                  <option value="capcut_sweet">CapCut · Cô Gái Ngọt Ngào (Nữ dịu dàng)</option>
+                  <option value="capcut_nu_pho_thong">CapCut · Giọng Nữ Phổ Thông (Tự nhiên, chuẩn rõ)</option>
+                  <option value="capcut_chi_mai">CapCut · Chí Mai / Ban Mai (Nữ trong trẻo, tươi sáng)</option>
+                  <option value="capcut_nhung_ngot">CapCut · Nhung Ngọt Ngào (Nữ tâm sự, êm ái)</option>
+                  <option value="capcut_fangirl">CapCut · Fangirl Ngọt Ngào (Nữ phấn khích, idol)</option>
+                  <option value="capcut_gai_moi_lon">CapCut · Giọng Gái Mới Lớn (Nữ teen, trong sáng)</option>
+                  <option value="capcut_sunny_idol">CapCut · Sunny Idol (Nữ rạng rỡ, vlog trẻ trung)</option>
+                  <option value="capcut_tieu_thu">CapCut · Tiểu Thư Kiêu Kỳ (Nữ sang chảnh, đanh đá)</option>
+                  <option value="capcut_asmr">CapCut · ASMR Thì Thầm (Nữ êm dịu, chữa lành)</option>
+                </optgroup>
+                <optgroup label="Nam CapCut (9)">
+                  <option value="capcut_anh_dung">CapCut · Anh Dũng (Nam trầm, mạnh mẽ)</option>
+                  <option value="capcut_nam_tram">CapCut · Giọng Nam Trầm (Kể chuyện, phim tài liệu)</option>
+                  <option value="capcut_warm_guy">CapCut · Chàng Trai Ấm Áp (Nam ngôn tình)</option>
+                  <option value="capcut_funny">CapCut · Thanh Niên Hài Hước (Nam lầy lội)</option>
+                  <option value="capcut_adam_bua">CapCut · Adam Bựa (Nam review cà khịa, hài hước)</option>
+                  <option value="capcut_tong_tai">CapCut · Tổng Tài Lạnh Lùng (Nam bá đạo, ngôn tình)</option>
+                  <option value="capcut_co_trang">CapCut · Cổ Trang Kiếm Hiệp (Nam hào sảng, khí chất)</option>
+                  <option value="capcut_alex_dai_de">CapCut · Alex Đại Đế (Nam uy quyền, hùng tráng)</option>
+                  <option value="capcut_nam_han">CapCut · Soái Ca Phim Hàn (Nam lịch lãm, truyền cảm)</option>
+                </optgroup>
+                <optgroup label="MC &amp; Bản Tin (5)">
+                  <option value="ai_studio">CapCut · MC Phòng Thu Nữ (Tin tức sắc nét)</option>
+                  <option value="capcut_ban_tin_1">CapCut · Bản Tin 1 (Nữ biên tập viên thời sự)</option>
+                  <option value="capcut_ban_tin_nu">CapCut · Bản Tin Nữ (Nữ dẫn chương trình chuyên nghiệp)</option>
+                  <option value="capcut_nam_ban_tin">CapCut · Nam Bản Tin / MC Tự Tin (Thời sự chuẩn mực)</option>
+                  <option value="capcut_phong_vien">CapCut · Phóng Viên Hiện Trường (Nam nhanh, rõ chữ)</option>
+                </optgroup>
+                <optgroup label="Nhân Vật &amp; Hiệu Ứng (10)">
+                  <option value="capcut_chibi">CapCut · Giọng Bé / Em Bé Dễ Thương (Chibi)</option>
+                  <option value="capcut_cartoon">CapCut · Sóc Chuột / Hoạt Hình (Vui nhộn)</option>
+                  <option value="capcut_mystery">CapCut · Kể Chuyện Đêm Khuya (Trầm ma mị)</option>
+                  <option value="capcut_trailer">CapCut · Phim Điện Ảnh / Trailer (Nam rạp trầm vang)</option>
+                  <option value="capcut_ba_ngoai">CapCut · Bà Ngoại Kể Chuyện (Ấm áp, cổ tích)</option>
+                  <option value="capcut_ong_lao">CapCut · Ông Lão Kể Chuyện (Trầm đục, kinh nghiệm)</option>
+                  <option value="capcut_thien_dinh">CapCut · Thiền Định / Chữa Lành (Trầm ấm, thư thái)</option>
+                  <option value="capcut_viet_rung">CapCut · Việt Rung / Việt Méo (Hiệu ứng rung hài hước)</option>
+                  <option value="capcut_kenny_quy">CapCut · Kenny Đại Đế / Quỷ Việt (Trầm khàn, phản diện)</option>
+                  <option value="ai_digital">CapCut · Robot VN / Kỹ Thuật Số (Sci-Fi)</option>
+                </optgroup>
               </select>
             </div>
-            <button type="button" class="btn btn-ghost btn-preview" id="preview-ai-btn" title="Nghe thử giọng AI &amp; CapCut đã chọn">
+            <button type="button" class="btn btn-ghost btn-preview" id="preview-ai-btn" title="Nghe thử giọng CapCut AI đã chọn">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12l10-6L8 6Z" fill="currentColor"/></svg>
               <span>Nghe thử</span>
             </button>
@@ -632,7 +696,7 @@
         <div class="field" id="field-style">
           <span class="field-label" id="lbl-style">Phong cách đọc</span>
           <div class="seg" role="radiogroup" aria-labelledby="lbl-style" data-name="dub_style">
-            <button type="button" role="radio" data-value="natural" id="style-natural">Theo lời gốc</button>
+            <button type="button" role="radio" data-value="natural" id="style-natural">Khớp khẩu hình</button>
             <button type="button" role="radio" data-value="cinema" id="style-cinema">Phim rạp ấm</button>
             <button type="button" role="radio" data-value="lively" id="style-lively">Sôi động</button>
           </div>
@@ -657,7 +721,7 @@
         <div class="field" id="field-audio">
           <span class="field-label" id="lbl-audio">Xử lý âm thanh gốc</span>
           <div class="seg" role="radiogroup" aria-labelledby="lbl-audio" data-name="audio_mode">
-            <button type="button" role="radio" data-value="separate" id="audio-separate">Tách giọng AI</button>
+            <button type="button" role="radio" data-value="separate" id="audio-separate" title="Chỉ tách riêng giọng nói để thuyết minh, giữ nguyên 100% âm thanh nền và nhạc hát gốc">Chỉ tách giọng nói</button>
             <button type="button" role="radio" data-value="duck" id="audio-duck">Giảm nhỏ</button>
             <button type="button" role="radio" data-value="mute" id="audio-mute">Tắt hẳn</button>
           </div>
@@ -693,10 +757,10 @@
       </div>
 
       <ol class="steps" aria-label="Cách hoạt động">
-        <li><b>01</b><span>Bắt luồng đa nền tảng: YouTube, Facebook, Bilibili, TikTok &amp; Douyin</span></li>
-        <li><b>02</b><span>AI nghe trọn 100% lời thoại, bắt cảm xúc và dịch uyển chuyển</span></li>
-        <li><b>03</b><span>Demucs tách giọng gốc, giữ trọn nhạc nền và hiệu ứng rạp phim</span></li>
-        <li><b>04</b><span>Đổi giọng Nam, Nữ hoặc Tiếng AI trực tiếp ngay trong lúc đang xem</span></li>
+        <li><b>01</b><span>Bắt luồng đa nền tảng, link media trực tiếp (.mp4/.m3u8) hoặc tải tệp từ máy</span></li>
+        <li><b>02</b><span>AI dịch lời thoại khớp sát khẩu hình, tự bỏ qua đoạn nhạc hát nền</span></li>
+        <li><b>03</b><span>Chỉ tách giọng nói để thuyết minh, giữ nguyên 100% âm thanh nền &amp; nhạc gốc</span></li>
+        <li><b>04</b><span>Đổi nhanh 41 giọng CapCut AI + 13 giọng Nam/Nữ trực tiếp ngay lúc đang xem</span></li>
       </ol>
     </section>
 
@@ -718,6 +782,7 @@
             <div class="status-actions">
               <button class="btn btn-primary" id="play-btn" type="button" hidden>Bắt đầu xem</button>
               <button class="btn btn-primary" id="resume-job-btn" type="button" hidden>Dịch tiếp video này</button>
+              <button class="btn btn-primary" id="error-upload-btn" type="button" hidden>Tải tệp video từ máy</button>
               <button class="btn btn-ghost" id="retry-btn" type="button" hidden>Thử lại</button>
               <button class="btn btn-ghost" id="error-cookies-btn" type="button" hidden>Nhập Cookies / API Key</button>
               <button class="btn btn-ghost" id="status-home-btn" type="button" hidden>Về trang chủ</button>
@@ -736,7 +801,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 9l-3 3 3 3M17 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span id="fs-fill-label">Tràn viền</span>
             </button>
-            <button class="overlay-btn" id="fs-mixer-btn" type="button" aria-label="Tuỳ chỉnh âm lượng" aria-expanded="false" title="Tuỳ chỉnh âm lượng thuyết minh &amp; gốc">
+            <button class="overlay-btn" id="fs-mixer-btn" type="button" aria-label="Tuỳ chỉnh âm lượng" aria-expanded="false" title="Tuỳ chỉnh giọng thuyết minh, giọng nói gốc &amp; âm thanh nền">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l5-4v16l-5-4H4V8Zm12.5.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span>Âm lượng</span>
             </button>
@@ -749,13 +814,18 @@
           <div class="fs-mixer-pop" id="fs-mixer-pop" hidden>
             <div class="fs-vol-row">
               <label for="fs-dub-vol">Thuyết minh</label>
-              <input type="range" id="fs-dub-vol" min="0" max="200" step="5" value="135">
-              <output id="fs-dub-val" for="fs-dub-vol">135%</output>
+              <input type="range" id="fs-dub-vol" min="0" max="200" step="5" value="130">
+              <output id="fs-dub-val" for="fs-dub-vol">130%</output>
+            </div>
+            <div class="fs-vol-row" id="fs-speech-row">
+              <label for="fs-orig-speech-vol">Giọng nói gốc</label>
+              <input type="range" id="fs-orig-speech-vol" min="0" max="100" step="5" value="0">
+              <output id="fs-orig-speech-val" for="fs-orig-speech-vol">0%</output>
             </div>
             <div class="fs-vol-row">
-              <label for="fs-orig-vol">Âm thanh gốc</label>
-              <input type="range" id="fs-orig-vol" min="0" max="100" step="5" value="20">
-              <output id="fs-orig-val" for="fs-orig-vol">20%</output>
+              <label for="fs-orig-vol">Âm thanh nền</label>
+              <input type="range" id="fs-orig-vol" min="0" max="100" step="5" value="100">
+              <output id="fs-orig-val" for="fs-orig-vol">100%</output>
             </div>
             <div class="fs-vol-row">
               <label for="fs-dub-speed">Tốc độ đọc</label>
@@ -776,23 +846,31 @@
           </div>
         </div>
 
-        <!-- Bộ chỉnh âm lượng thuyết minh & âm thanh gốc -->
-        <div class="mixer-bar" aria-label="Điều chỉnh âm lượng thuyết minh và âm thanh gốc">
+        <!-- Bộ chỉnh 3 kênh độc lập: Giọng thuyết minh, Giọng nói gốc đã tách & Âm thanh nền giữ nguyên -->
+        <div class="mixer-bar" aria-label="Điều chỉnh riêng giọng thuyết minh, giọng nói gốc và âm thanh nền">
           <div class="vol-control">
-            <button type="button" class="vol-btn" id="dub-mute-btn" aria-label="Bật hoặc tắt tiếng thuyết minh" title="Bật/tắt thuyết minh">
+            <button type="button" class="vol-btn" id="dub-mute-btn" aria-label="Bật hoặc tắt tiếng thuyết minh" title="Bật/tắt giọng thuyết minh">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-6 8a6 6 0 0 0 12 0M12 17v4m-3 0h6" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
             <label class="field-label" for="dub-vol">Thuyết minh</label>
-            <input type="range" id="dub-vol" min="0" max="200" step="5" value="135">
-            <output class="vol-val" id="dub-vol-val" for="dub-vol">135%</output>
+            <input type="range" id="dub-vol" min="0" max="200" step="5" value="130">
+            <output class="vol-val" id="dub-vol-val" for="dub-vol">130%</output>
           </div>
-          <div class="vol-control">
-            <button type="button" class="vol-btn" id="orig-mute-btn" aria-label="Bật hoặc tắt âm thanh gốc" title="Bật/tắt âm thanh gốc">
+          <div class="vol-control" id="orig-speech-control" title="Tăng giảm riêng giọng nói gốc đã tách mà không làm thay đổi âm thanh nền">
+            <button type="button" class="vol-btn" id="orig-speech-mute-btn" aria-label="Bật hoặc tắt giọng nói gốc đã tách" title="Bật/tắt giọng nói gốc">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm-7 8a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <label class="field-label" for="orig-speech-vol">Giọng nói gốc</label>
+            <input type="range" id="orig-speech-vol" min="0" max="100" step="5" value="0">
+            <output class="vol-val" id="orig-speech-vol-val" for="orig-speech-vol">0%</output>
+          </div>
+          <div class="vol-control" title="Âm thanh nền, hiệu ứng phim &amp; đoạn nhạc hát gốc được giữ nguyên 100%">
+            <button type="button" class="vol-btn" id="orig-mute-btn" aria-label="Bật hoặc tắt âm thanh nền" title="Bật/tắt âm thanh nền">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4V9Zm12 .5a4.5 4.5 0 0 1 0 5M18.8 7a8 8 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
-            <label class="field-label" for="orig-vol">Âm thanh gốc</label>
-            <input type="range" id="orig-vol" min="0" max="100" step="5" value="20">
-            <output class="vol-val" id="orig-vol-val" for="orig-vol">20%</output>
+            <label class="field-label" for="orig-vol">Âm thanh nền</label>
+            <input type="range" id="orig-vol" min="0" max="100" step="5" value="100">
+            <output class="vol-val" id="orig-vol-val" for="orig-vol">100%</output>
           </div>
           <button type="button" class="btn btn-ghost btn-sm mixer-fs-btn" id="toolbar-fs-btn" title="Toàn màn hình (F)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -800,7 +878,7 @@
           </button>
         </div>
 
-        <!-- Chọn người thuyết minh & Tiếng AI trực tiếp ngay khi đang xem -->
+        <!-- Chọn người thuyết minh & 41 Giọng CapCut AI trực tiếp ngay khi đang xem -->
         <div class="watch-voice-bar" id="watch-voice-bar" aria-label="Đổi giọng thuyết minh trực tiếp">
           <div class="wvb-top">
             <span class="field-label">Đổi giọng &amp; tốc độ thuyết minh trực tiếp</span>
@@ -810,7 +888,7 @@
             <button type="button" role="radio" data-value="auto" id="wvoice-auto">Nam &amp; Nữ</button>
             <button type="button" role="radio" data-value="female" id="wvoice-female">Giọng nữ</button>
             <button type="button" role="radio" data-value="male" id="wvoice-male">Giọng nam</button>
-            <button type="button" role="radio" data-value="ai" id="wvoice-ai">AI · CapCut</button>
+            <button type="button" role="radio" data-value="ai" id="wvoice-ai">41 CapCut AI</button>
             <button type="button" role="radio" data-value="off" id="wvoice-off">Tắt giọng</button>
           </div>
           <div class="wvb-selects">
@@ -842,21 +920,60 @@
               </div>
             </div>
             <div class="wvb-slot" id="wslot-ai">
-              <label class="field-label" for="watch-ai-voice">Giọng AI &amp; CapCut</label>
+              <label class="field-label" for="watch-ai-voice">41 Giọng CapCut AI</label>
               <div class="select select-sm">
                 <select id="watch-ai-voice">
-                  <option value="capcut_google">CapCut · Chị Google (TikTok)</option>
-                  <option value="ai_review">CapCut · Review Phim Hot</option>
-                  <option value="capcut_sweet">CapCut · Cô Gái Ngọt Ngào</option>
-                  <option value="capcut_energetic">CapCut · Cô Nàng Hoạt Bát</option>
-                  <option value="capcut_warm_guy">CapCut · Chàng Trai Ấm Áp</option>
-                  <option value="capcut_funny">CapCut · Thanh Niên Hài Hước</option>
-                  <option value="capcut_chibi">CapCut · Em Bé Dễ Thương</option>
-                  <option value="capcut_cartoon">CapCut · Sóc Chuột Hoạt Hình</option>
-                  <option value="capcut_mystery">CapCut · Đêm Khuya Ma Mị</option>
-                  <option value="ai_studio">CapCut · MC Phòng Thu Nữ</option>
-                  <option value="ai_multilingual">CapCut · AI Đa Vai Siêu Mượt</option>
-                  <option value="ai_digital">CapCut · Robot Kỹ Thuật Số</option>
+                  <optgroup label="Phổ biến &amp; Review Phim (8)">
+                    <option value="capcut_google">CapCut · Chị Google</option>
+                    <option value="ai_review" selected>CapCut · Review Phim Hot</option>
+                    <option value="capcut_review_new">CapCut · Review Phim New</option>
+                    <option value="capcut_review_2">CapCut · Review Phim 2</option>
+                    <option value="capcut_review_3">CapCut · Review Phim 3</option>
+                    <option value="capcut_energetic">CapCut · Cô Gái Hoạt Ngôn</option>
+                    <option value="capcut_confident_guy">CapCut · Thanh Niên Tự Tin</option>
+                    <option value="ai_multilingual">CapCut · AI Đa Vai Siêu Mượt</option>
+                  </optgroup>
+                  <optgroup label="Nữ CapCut (9)">
+                    <option value="capcut_sweet">CapCut · Cô Gái Ngọt Ngào</option>
+                    <option value="capcut_nu_pho_thong">CapCut · Giọng Nữ Phổ Thông</option>
+                    <option value="capcut_chi_mai">CapCut · Chí Mai / Ban Mai</option>
+                    <option value="capcut_nhung_ngot">CapCut · Nhung Ngọt Ngào</option>
+                    <option value="capcut_fangirl">CapCut · Fangirl Ngọt Ngào</option>
+                    <option value="capcut_gai_moi_lon">CapCut · Giọng Gái Mới Lớn</option>
+                    <option value="capcut_sunny_idol">CapCut · Sunny Idol</option>
+                    <option value="capcut_tieu_thu">CapCut · Tiểu Thư Kiêu Kỳ</option>
+                    <option value="capcut_asmr">CapCut · ASMR Thì Thầm</option>
+                  </optgroup>
+                  <optgroup label="Nam CapCut (9)">
+                    <option value="capcut_anh_dung">CapCut · Anh Dũng</option>
+                    <option value="capcut_nam_tram">CapCut · Giọng Nam Trầm</option>
+                    <option value="capcut_warm_guy">CapCut · Chàng Trai Ấm Áp</option>
+                    <option value="capcut_funny">CapCut · Thanh Niên Hài Hước</option>
+                    <option value="capcut_adam_bua">CapCut · Adam Bựa</option>
+                    <option value="capcut_tong_tai">CapCut · Tổng Tài Lạnh Lùng</option>
+                    <option value="capcut_co_trang">CapCut · Cổ Trang Kiếm Hiệp</option>
+                    <option value="capcut_alex_dai_de">CapCut · Alex Đại Đế</option>
+                    <option value="capcut_nam_han">CapCut · Soái Ca Phim Hàn</option>
+                  </optgroup>
+                  <optgroup label="MC &amp; Bản Tin (5)">
+                    <option value="ai_studio">CapCut · MC Phòng Thu Nữ</option>
+                    <option value="capcut_ban_tin_1">CapCut · Bản Tin 1</option>
+                    <option value="capcut_ban_tin_nu">CapCut · Bản Tin Nữ</option>
+                    <option value="capcut_nam_ban_tin">CapCut · Nam Bản Tin</option>
+                    <option value="capcut_phong_vien">CapCut · Phóng Viên</option>
+                  </optgroup>
+                  <optgroup label="Nhân Vật &amp; Hiệu Ứng (10)">
+                    <option value="capcut_chibi">CapCut · Em Bé Dễ Thương</option>
+                    <option value="capcut_cartoon">CapCut · Sóc Chuột Hoạt Hình</option>
+                    <option value="capcut_mystery">CapCut · Đêm Khuya Ma Mị</option>
+                    <option value="capcut_trailer">CapCut · Trailer Điện Ảnh</option>
+                    <option value="capcut_ba_ngoai">CapCut · Bà Ngoại Kể Chuyện</option>
+                    <option value="capcut_ong_lao">CapCut · Ông Lão Kể Chuyện</option>
+                    <option value="capcut_thien_dinh">CapCut · Thiền Định Chữa Lành</option>
+                    <option value="capcut_viet_rung">CapCut · Việt Rung / Méo</option>
+                    <option value="capcut_kenny_quy">CapCut · Quỷ Việt / Kenny</option>
+                    <option value="ai_digital">CapCut · Robot VN</option>
+                  </optgroup>
                 </select>
               </div>
             </div>
@@ -864,7 +981,7 @@
               <label class="field-label" for="watch-dub-style">Phong cách</label>
               <div class="select select-sm">
                 <select id="watch-dub-style">
-                  <option value="natural">Theo lời gốc</option>
+                  <option value="natural">Khớp khẩu hình</option>
                   <option value="cinema">Phim rạp ấm</option>
                   <option value="lively">Sôi động / Anime</option>
                 </select>
@@ -1038,7 +1155,7 @@
           <div class="author-crest"><img src="./logo.png?v=2027j" alt="Logo Nguyễn Đình Quân"></div>
           <span class="author-kicker">Chủ sở hữu &amp; Tác giả</span>
           <h3 class="author-name">Nguyễn Đình Quân</h3>
-          <p class="author-bio">Người xây dựng &amp; quản trị <b>Quân Học Giỏi (dquan169-dichphim)</b> — nền tảng dịch phụ đề song ngữ, tách nhạc nền và 25 giọng thuyết minh AI thời gian thực.</p>
+          <p class="author-bio">Người xây dựng &amp; quản trị <b>Quân Học Giỏi (dquan169-dichphim)</b> — nền tảng dịch phụ đề song ngữ, tách giọng nói giữ nhạc nền gốc và 41 giọng dịch CapCut AI cùng 13 giọng Nam/Nữ thời gian thực.</p>
           <a class="author-fb-link" id="author-fb-link" href="https://facebook.com/dquan169" target="_blank" rel="noopener noreferrer">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 9h3V6h-3c-2.2 0-4 1.8-4 4v2H8v3h2v6h3v-6h3l1-3h-4v-2c0-.6.4-1 1-1Z" fill="currentColor"/></svg>
             <span>Facebook: <b>Facebook.com/dquan169</b></span>

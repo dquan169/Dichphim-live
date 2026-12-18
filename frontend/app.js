@@ -12,7 +12,7 @@
     dub_speed: 1.0,
     audio_mode: "separate", chunk_seconds: "10", chunk_v2: true,
     target_lang: "vi", sub_mode: "tr", sub_size: "100",
-    dub_vol: 135, orig_vol: 20, vol_v2: true, vol_v3: true, sub_v2: true,
+    dub_vol: 130, orig_speech_vol: 0, orig_vol: 100, vol_v2: true, vol_v3: true, vol_v4: true, sub_v2: true,
     theme: "default", theme_v3: true, fx: true, eco: false,
   };
   const NEED_SEGMENTS = 1;
@@ -65,6 +65,8 @@
 
   let apiBase = "";
   let backendOnline = false;
+  let maxUploadMb = 500;
+  let uploadInFlight = false;
   let healthRetryTimer = null;
   const api = (path) => `${apiBase}${path}`;
 
@@ -98,6 +100,9 @@
     funStrip: $("#fun-strip"), funIcon: $("#fun-icon"), funCountdown: $("#fun-countdown"),
     funActionBtn: $("#fun-action-btn"), funActionLabel: $("#fun-action-label"), funToast: $("#fun-toast"),
     pasteUrlBtn: $("#paste-url-btn"), pasteUrlLabel: $("#paste-url-label"),
+    uploadInput: $("#upload-file-input"), uploadBtn: $("#upload-file-btn"), uploadLabel: $("#upload-file-label"),
+    uploadDropbar: $("#upload-dropbar"), uploadMaxMb: $("#upload-max-mb"),
+    uploadProgWrap: $("#upload-progress-wrap"), uploadProgBar: $("#upload-progress-bar"), uploadProgText: $("#upload-progress-text"),
     hero: $("#hero"), watch: $("#watch"), form: $("#url-form"), input: $("#url-input"), submit: $("#submit-btn"),
     notice: $("#config-notice"), hint: $("#settings-hint"), sys: $("#sys-status"), newBtn: $("#new-btn"),
     openLoginBtn: $("#open-login-btn"), topbarLoginLabel: $("#topbar-login-label"),
@@ -106,16 +111,19 @@
     status: $("#player-status"), statusTitle: $("#status-title"), statusDetail: $("#status-detail"),
     statusSpinner: $("#status-spinner"), statusProgress: $("#status-progress"), statusBar: $("#status-bar"),
     playBtn: $("#play-btn"), resumeJobBtn: $("#resume-job-btn"), retryBtn: $("#retry-btn"),
-    errCookiesBtn: $("#error-cookies-btn"), statusHomeBtn: $("#status-home-btn"),
+    errUploadBtn: $("#error-upload-btn"), errCookiesBtn: $("#error-cookies-btn"), statusHomeBtn: $("#status-home-btn"),
     audioUnlockBtn: $("#audio-unlock-btn"),
     fsRotateBtn: $("#fs-rotate-btn"), fsRotateLabel: $("#fs-rotate-label"),
     fsFillBtn: $("#fs-fill-btn"), fsFillLabel: $("#fs-fill-label"),
     fsBtn: $("#fs-btn"), fsIconEnter: $("#fs-icon-enter"), fsIconExit: $("#fs-icon-exit"), fsBtnLabel: $("#fs-btn-label"),
     toolbarFsBtn: $("#toolbar-fs-btn"), toolbarFsLabel: $("#toolbar-fs-label"),
     fsMixerBtn: $("#fs-mixer-btn"), fsMixerPop: $("#fs-mixer-pop"),
-    fsDubVol: $("#fs-dub-vol"), fsDubVal: $("#fs-dub-val"), fsOrigVol: $("#fs-orig-vol"), fsOrigVal: $("#fs-orig-val"),
+    fsDubVol: $("#fs-dub-vol"), fsDubVal: $("#fs-dub-val"),
+    fsSpeechRow: $("#fs-speech-row"), fsOrigSpeechVol: $("#fs-orig-speech-vol"), fsOrigSpeechVal: $("#fs-orig-speech-val"),
+    fsOrigVol: $("#fs-orig-vol"), fsOrigVal: $("#fs-orig-val"),
     fsDubSpeed: $("#fs-dub-speed"), fsDubSpeedVal: $("#fs-dub-speed-val"),
     dubVol: $("#dub-vol"), dubVolVal: $("#dub-vol-val"), dubMuteBtn: $("#dub-mute-btn"),
+    origSpeechControl: $("#orig-speech-control"), origSpeechVol: $("#orig-speech-vol"), origSpeechVolVal: $("#orig-speech-vol-val"), origSpeechMuteBtn: $("#orig-speech-mute-btn"),
     origVol: $("#orig-vol"), origVolVal: $("#orig-vol-val"), origMuteBtn: $("#orig-mute-btn"),
     title: $("#video-title"), sub: $("#video-sub"), download: $("#download-btn"), stop: $("#stop-btn"),
     size: $("#sub-size"), transcript: $("#transcript"), cueCount: $("#cue-count"), autoscroll: $("#autoscroll"),
@@ -174,12 +182,19 @@
     rawSavedSettings = JSON.parse(localStorage.getItem("dpl-settings") || "{}");
     if (rawSavedSettings && typeof rawSavedSettings === "object") Object.assign(settings, rawSavedSettings);
   } catch { /* ignore */ }
-  // Nâng cấp tự động cân bằng âm lượng (thuyết minh 135% nổi rõ, âm gốc 20% dịu nền) & phụ đề gọn 1 dòng tiếng Việt
-  if (!rawSavedSettings.vol_v3) {
-    if (!Number.isFinite(+rawSavedSettings.orig_vol) || +rawSavedSettings.orig_vol >= 30) settings.orig_vol = 20;
-    if (!Number.isFinite(+rawSavedSettings.dub_vol) || +rawSavedSettings.dub_vol <= 125) settings.dub_vol = 135;
+  // Nâng cấp tự động sang bộ trộn 3 kênh độc lập (thuyết minh 130%, giọng nói gốc tách riêng 0%, âm thanh nền & nhạc hát gốc giữ nguyên 100%)
+  if (!rawSavedSettings.vol_v4) {
+    settings.orig_vol = 100;
+    settings.orig_speech_vol = 0;
+    if (!Number.isFinite(+rawSavedSettings.dub_vol) || +rawSavedSettings.dub_vol === 135 || +rawSavedSettings.dub_vol <= 125) {
+      settings.dub_vol = 130;
+    }
+    if (!rawSavedSettings.audio_mode || rawSavedSettings.audio_mode === "duck") {
+      settings.audio_mode = "separate";
+    }
     settings.vol_v2 = true;
     settings.vol_v3 = true;
+    settings.vol_v4 = true;
   }
   if (!rawSavedSettings.sub_v2) {
     if (!rawSavedSettings.sub_mode || rawSavedSettings.sub_mode === "both") settings.sub_mode = "tr";
@@ -195,8 +210,9 @@
     if (!rawSavedSettings.chunk_seconds || String(rawSavedSettings.chunk_seconds) === "15") settings.chunk_seconds = "10";
     settings.chunk_v2 = true;
   }
-  settings.dub_vol = Number.isFinite(+settings.dub_vol) ? Math.max(0, Math.min(200, +settings.dub_vol)) : 135;
-  settings.orig_vol = Number.isFinite(+settings.orig_vol) ? Math.max(0, Math.min(100, +settings.orig_vol)) : 20;
+  settings.dub_vol = Number.isFinite(+settings.dub_vol) ? Math.max(0, Math.min(200, +settings.dub_vol)) : 130;
+  settings.orig_speech_vol = Number.isFinite(+settings.orig_speech_vol) ? Math.max(0, Math.min(100, +settings.orig_speech_vol)) : 0;
+  settings.orig_vol = Number.isFinite(+settings.orig_vol) ? Math.max(0, Math.min(100, +settings.orig_vol)) : 100;
   settings.dub_speed = Number.isFinite(+settings.dub_speed)
     ? Math.round(Math.max(0.75, Math.min(1.50, +settings.dub_speed)) * 100) / 100
     : 1.0;
@@ -213,9 +229,9 @@
   const THEME_COPY = {
     default: {
       brandSub: "Rạp Phim AI · 2027",
-      badge: "Rạp Phim AI Thế Hệ Mới · 25 Giọng Thuyết Minh Sống Động",
+      badge: "Rạp Phim AI Thế Hệ Mới · 41 Giọng CapCut AI & Khớp Khẩu Hình",
       heroTitleHtml: "Dán link phim.<br>Thưởng thức ngay bằng tiếng Việt.",
-      lead: "Xem mượt mọi nền tảng YouTube, Bilibili, Facebook, TikTok, Douyin với phụ đề 1 hàng siêu gọn, tách nhạc nền AI và 25 giọng thuyết minh Nam, Nữ & CapCut cực cuốn.",
+      lead: "Xem mượt mọi nền tảng YouTube, Bilibili, Facebook, TikTok, Douyin với 41 giọng dịch CapCut AI + 13 giọng Nam/Nữ khớp khẩu hình, giữ nguyên 100% nhạc nền & đoạn hát gốc, cho phép tăng giảm riêng giọng nói.",
       footer: "Quân Học Giỏi · Rạp Phim AI Thế Hệ Mới 2027",
       docTitle: "Quân Học Giỏi · dquan169-dichphim – Phụ đề & Thuyết minh AI trực tiếp",
       funIcon: "🎬",
@@ -225,7 +241,7 @@
       brandSub: "Tết Đinh Mùi 2027",
       badge: "🧧 Chúc Mừng Xuân Đinh Mùi 2027 · Tết Sum Vầy Việt Nam 🧧",
       heroTitleHtml: "Khai xuân xem phim.<br>Thuyết minh Việt chuẩn rạp.",
-      lead: "Đón Tết cổ truyền Việt Nam 2027 rực rỡ sắc Hoa Mai, Hoa Đào, Câu Đối Đỏ và pháo hoa khai xuân — dán link bất kỳ nền tảng nào là thưởng thức ngay cùng 25 giọng thuyết minh truyền cảm.",
+      lead: "Đón Tết cổ truyền Việt Nam 2027 rực rỡ sắc Hoa Mai, Hoa Đào, Câu Đối Đỏ và pháo hoa khai xuân — dán link bất kỳ nền tảng nào là thưởng thức ngay cùng 41 giọng dịch CapCut AI & 13 giọng Nam/Nữ khớp khẩu hình.",
       footer: "Chúc Mừng Năm Mới · Xuân Đinh Mùi 2027 An Khang Thịnh Vượng",
       docTitle: "Quân Học Giỏi · Tết Đinh Mùi 2027 Việt Nam",
       funIcon: "🧧",
@@ -244,9 +260,9 @@
   };
 
   const DEFAULT_HIGHLIGHTS = [
-    "25 giọng AI & CapCut · Phụ đề 1 hàng siêu gọn · Đổi giọng tức thì",
-    "Hỗ trợ YouTube, Bilibili, Facebook, TikTok, Douyin & 1.000+ trang",
-    "Tách nhạc nền AI giữ trọn cảm xúc · Tốc độ giọng 0.75x – 1.50x",
+    "41 giọng dịch CapCut AI + 13 giọng Nam/Nữ · Khớp khẩu hình lời gốc · Đổi giọng tức thì",
+    "Tự động bỏ qua nhạc hát nền · Chỉ tách giọng nói, giữ nguyên 100% âm thanh nền gốc",
+    "Hỗ trợ YouTube, Bilibili, Facebook, TikTok, Douyin, tải tệp video & 1.000+ trang",
     "Mẹo nhỏ: Chạm vào khoảng trống trên trang để bắn tia sáng tương tác ✦",
   ];
   const TET_WISHES = [
@@ -657,7 +673,7 @@
     el.hero.addEventListener("pointerdown", (e) => {
       if (!settings.fx || settings.eco || !el.watch.hidden) return;
       bumpFxActivity();
-      if (e.target.closest("button, a, input, select, textarea, label, .settings, .url-bar, .recent-strip, .fun-strip")) return;
+      if (e.target.closest("button, a, input, select, textarea, label, .settings, .url-bar, .upload-dropbar, .recent-strip, .fun-strip")) return;
       spawnBurstAt(e.clientX, e.clientY);
     }, { passive: true });
   }
@@ -879,22 +895,24 @@
   let lastStatus = null;
   let pendingSeekTime = 0;
   let recoveryItem = null;
-  let dubMuted = false, origMuted = false;
+  let dubMuted = false, origSpeechMuted = false, origMuted = false;
   let jobOrigOverride = null;
   let playerReadyTimer = null;
 
   // YouTube official IFrame Player API state
   let ytPlayer = null, ytReady = false, ytPlaying = false, ytApiPromise = null;
 
-  let audioCtx = null, mediaElSource = null, origGain = null, dubGain = null, masterScale = null;
+  let audioCtx = null, mediaElSource = null, origGain = null, origSpeechGain = null, dubGain = null, masterScale = null;
   let usingNativeHls = false, mediaTapReady = false;
   const voiceBuffers = new Map();       // segIdx -> AudioBuffer (GIỮ NGUYÊN đang phát khi tải giọng mới, không bao giờ ghi đè bằng "loading"!)
   const voiceBufferKeys = new Map();    // segIdx -> stemKey (vf|ver) đã gắn vào voiceBuffers
   const voiceDecodedCache = new Map();  // stemKey -> AudioBuffer (cache RAM đổi qua lại giữa các giọng 0ms!)
-  const bgBuffers = new Map();          // segIdx -> AudioBuffer
+  const bgBuffers = new Map();          // segIdx -> AudioBuffer (âm thanh nền + nhạc hát gốc nguyên bản)
+  const speechBuffers = new Map();      // segIdx -> AudioBuffer (giọng nói gốc đã tách riêng)
   const loadingStems = new Set();       // tập các stemKey đang tải
   let activeVoiceNode = null, activeVoiceSeg = -1, activeVoiceKey = "", activeVoiceCtxStart = 0, activeVoiceVideoAnchor = 0;
   let activeBgNode = null, activeBgSeg = -1;
+  let activeSpeechNode = null, activeSpeechSeg = -1;
   let lastDriftResyncAt = 0;
 
   let previewAudio = null, previewBtnActive = null;
@@ -1322,6 +1340,18 @@
         }
       } catch { /* fallback tạo phiên mới */ }
     }
+    if (/^upload:\/\//i.test(String(item.url || ""))) {
+      if (!el.watch.hidden) await goHome();
+      showNotice(
+        '<span>Phiên dịch tệp tải lên này đã hết thời gian lưu tạm trên máy chủ. Hãy chọn lại tệp từ thiết bị để dịch mới.</span>' +
+        '<button type="button" class="link-btn" id="notice-reupload-btn">Chọn tệp ngay</button>'
+      );
+      $("#notice-reupload-btn")?.addEventListener("click", () => {
+        el.notice.hidden = true;
+        triggerFilePicker();
+      });
+      return;
+    }
     el.input.value = item.url;
     await createJob(item.url, { resumeTime: seekTo });
   }
@@ -1734,9 +1764,14 @@
     } catch { /* giữ nguyên trạng thái */ }
   }
 
-  // ---------------- volume mixer ----------------
+  // ---------------- volume mixer (3 kênh độc lập: Thuyết minh · Giọng nói gốc · Âm thanh nền) ----------------
   function effectiveOrigVol() {
     return jobOrigOverride !== null ? jobOrigOverride : Number(settings.orig_vol);
+  }
+
+  function effectiveOrigSpeechVol() {
+    if (job && job.options && job.options.voice === "off") return 100;
+    return Number(settings.orig_speech_vol ?? 0);
   }
 
   function effectiveDubVol() {
@@ -1746,9 +1781,12 @@
 
   function renderVolumeUi() {
     const voiceOff = Boolean(job && job.options && job.options.voice === "off");
+    const ytMode = isYtMode();
     const dVal = effectiveDubVol();
+    const sVal = effectiveOrigSpeechVol();
     const oVal = effectiveOrigVol();
     const dShown = dubMuted || voiceOff ? 0 : dVal;
+    const sShown = (origSpeechMuted && !voiceOff) ? 0 : sVal;
     const oShown = origMuted ? 0 : oVal;
 
     el.dubVol.disabled = voiceOff;
@@ -1760,10 +1798,28 @@
     el.origVol.value = String(oVal);
     el.fsOrigVol.value = String(oVal);
 
+    if (el.origSpeechControl) el.origSpeechControl.hidden = ytMode;
+    if (el.fsSpeechRow) el.fsSpeechRow.hidden = ytMode;
+    if (el.origSpeechVol) {
+      el.origSpeechVol.disabled = voiceOff || ytMode;
+      el.origSpeechVol.value = String(sVal);
+    }
+    if (el.fsOrigSpeechVol) {
+      el.fsOrigSpeechVol.disabled = voiceOff || ytMode;
+      el.fsOrigSpeechVol.value = String(sVal);
+    }
+    if (el.origSpeechMuteBtn) {
+      el.origSpeechMuteBtn.disabled = voiceOff || ytMode;
+      el.origSpeechMuteBtn.classList.toggle("muted", !voiceOff && (origSpeechMuted || sVal === 0));
+    }
+
     const dLabel = voiceOff ? "Tắt" : `${dShown}%`;
+    const sLabel = voiceOff ? "100%" : `${sShown}%`;
     const oLabel = `${oShown}%`;
     el.dubVolVal.textContent = dLabel;
     el.fsDubVal.textContent = dLabel;
+    if (el.origSpeechVolVal) el.origSpeechVolVal.textContent = sLabel;
+    if (el.fsOrigSpeechVal) el.fsOrigSpeechVal.textContent = sLabel;
     el.origVolVal.textContent = oLabel;
     el.fsOrigVal.textContent = oLabel;
 
@@ -1782,9 +1838,9 @@
   }
 
   const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  // Khi backend cung cấp luồng video tĩnh (silent_video_track = true), cả âm nền (bg_*.mp3) lẫn thuyết minh (voice_*.mp3)
-  // đều chạy mượt qua WebAudio (origGain + dubGain) trong khi <video> LUÔN mở loa (el.video.muted = false, không bao giờ hiện icon tắt tiếng trên iPhone!).
-  // Khi kết nối backend cũ chưa bật silent_video_track, tuyệt đối KHÔNG tự tắt tiếng <video> (trừ khi người dùng kéo Âm thanh gốc về 0%).
+  // Khi backend cung cấp luồng video tĩnh (silent_video_track = true), cả 3 kênh:
+  // âm thanh nền/nhạc hát gốc (bg_*.mp3 -> origGain), giọng nói gốc tách riêng (speech_*.mp3 -> origSpeechGain)
+  // và giọng thuyết minh (voice_*.mp3 -> dubGain) đều chạy mượt qua WebAudio trong khi <video> LUÔN mở loa.
   const useWebAudioOrig = () => Boolean(job && job.silent_video_track && !isYtMode());
   let dubCompressor = null;
 
@@ -1834,9 +1890,11 @@
       try {
         audioCtx = new Ctx();
         origGain = audioCtx.createGain();
+        origSpeechGain = audioCtx.createGain();
         dubGain = audioCtx.createGain();
         masterScale = audioCtx.createGain();
         origGain.connect(masterScale);
+        origSpeechGain.connect(masterScale);
         if (typeof audioCtx.createDynamicsCompressor === "function") {
           dubCompressor = audioCtx.createDynamicsCompressor();
           dubCompressor.threshold.value = -2;
@@ -1867,12 +1925,15 @@
   function applyAudioGains() {
     const voiceOff = Boolean(job && job.options && job.options.voice === "off");
     const origPct = origMuted ? 0 : effectiveOrigVol();
+    const speechPct = (origSpeechMuted && !voiceOff) ? 0 : effectiveOrigSpeechVol();
     const dubPct = (dubMuted || voiceOff) ? 0 : effectiveDubVol();
     const oGain = origPerceptualGain(origPct);
+    const sGain = origPerceptualGain(speechPct);
     const dGain = dubPerceptualGain(dubPct);
 
-    if (audioCtx && origGain && dubGain && masterScale) {
+    if (audioCtx && origGain && origSpeechGain && dubGain && masterScale) {
       setGainSmooth(origGain.gain, oGain);
+      setGainSmooth(origSpeechGain.gain, sGain);
       setGainSmooth(dubGain.gain, dGain);
       // Nếu backend dùng silent_video_track thì nút loa gốc trên trình phát sẽ điều khiển masterScale mượt mà
       const master = (useWebAudioOrig() && el.video.muted) ? 0 : 1;
@@ -1908,6 +1969,16 @@
     syncDualAudio(false);
   }
 
+  function onOrigSpeechInput(val) {
+    ensureAudioContext(true);
+    settings.orig_speech_vol = Math.max(0, Math.min(100, Number(val)));
+    if (settings.orig_speech_vol > 0) origSpeechMuted = false;
+    save();
+    renderVolumeUi();
+    prefetchAudioStems();
+    syncDualAudio(false);
+  }
+
   function onOrigInput(val) {
     ensureAudioContext(true);
     jobOrigOverride = null;
@@ -1921,23 +1992,41 @@
   for (const evName of ["input", "change"]) {
     el.dubVol.addEventListener(evName, () => onDubInput(el.dubVol.value));
     el.fsDubVol.addEventListener(evName, () => onDubInput(el.fsDubVol.value));
+    el.origSpeechVol?.addEventListener(evName, () => onOrigSpeechInput(el.origSpeechVol.value));
+    el.fsOrigSpeechVol?.addEventListener(evName, () => onOrigSpeechInput(el.fsOrigSpeechVol.value));
     el.origVol.addEventListener(evName, () => onOrigInput(el.origVol.value));
     el.fsOrigVol.addEventListener(evName, () => onOrigInput(el.fsOrigVol.value));
   }
 
   el.dubMuteBtn.addEventListener("click", () => {
     ensureAudioContext(true);
-    if (!dubMuted && Number(settings.dub_vol) === 0) settings.dub_vol = 135;
+    if (!dubMuted && Number(settings.dub_vol) === 0) settings.dub_vol = 130;
     else dubMuted = !dubMuted;
     save();
     renderVolumeUi();
+  });
+
+  el.origSpeechMuteBtn?.addEventListener("click", () => {
+    ensureAudioContext(true);
+    if (!origSpeechMuted && Number(settings.orig_speech_vol) === 0) {
+      settings.orig_speech_vol = 35;
+    } else if (origSpeechMuted && Number(settings.orig_speech_vol) === 0) {
+      origSpeechMuted = false;
+      settings.orig_speech_vol = 35;
+    } else {
+      origSpeechMuted = !origSpeechMuted;
+    }
+    save();
+    renderVolumeUi();
+    prefetchAudioStems();
+    syncDualAudio(false);
   });
 
   el.origMuteBtn.addEventListener("click", () => {
     ensureAudioContext(true);
     if (!origMuted && effectiveOrigVol() === 0) {
       jobOrigOverride = null;
-      if (Number(settings.orig_vol) === 0) settings.orig_vol = 20;
+      if (Number(settings.orig_vol) === 0) settings.orig_vol = 100;
     } else {
       origMuted = !origMuted;
     }
@@ -2063,12 +2152,34 @@
     if (!sel || !Array.isArray(list) || !list.length) return currentVal;
     const prev = currentVal || sel.value;
     sel.innerHTML = "";
-    for (const item of list) {
-      if (!item || !item.id) continue;
-      const opt = document.createElement("option");
-      opt.value = item.id;
-      opt.textContent = (useShort && item.short_label) ? item.short_label : (item.label || item.id);
-      sel.append(opt);
+    const hasGroups = list.some((i) => i && i.group);
+    if (hasGroups) {
+      const grouped = new Map();
+      for (const item of list) {
+        if (!item || !item.id) continue;
+        const g = item.group || "Khác";
+        if (!grouped.has(g)) grouped.set(g, []);
+        grouped.get(g).push(item);
+      }
+      for (const [gName, items] of grouped.entries()) {
+        const og = document.createElement("optgroup");
+        og.label = `${gName} (${items.length})`;
+        for (const item of items) {
+          const opt = document.createElement("option");
+          opt.value = item.id;
+          opt.textContent = (useShort && item.short_label) ? item.short_label : (item.label || item.id);
+          og.append(opt);
+        }
+        sel.append(og);
+      }
+    } else {
+      for (const item of list) {
+        if (!item || !item.id) continue;
+        const opt = document.createElement("option");
+        opt.value = item.id;
+        opt.textContent = (useShort && item.short_label) ? item.short_label : (item.label || item.id);
+        sel.append(opt);
+      }
     }
     const valid = list.some((i) => i.id === prev) ? prev : (list.some((i) => i.id === fallbackVal) ? fallbackVal : list[0].id);
     sel.value = valid;
@@ -2149,7 +2260,7 @@
       const fName = selectedOptionText(el.femaleVoice);
       const mName = selectedOptionText(el.maleVoice);
       const aiName = selectedOptionText(el.aiVoice);
-      const styleNames = { natural: "theo nhịp & cảm xúc lời gốc", cinema: "phong cách phim rạp trầm ấm", lively: "nhịp sôi động / anime" };
+      const styleNames = { natural: "khớp khẩu hình lời gốc", cinema: "phong cách phim rạp trầm ấm", lively: "nhịp sôi động / anime" };
       const pairTxt = isAi
         ? `Thuyết minh ${aiName.startsWith("CapCut") ? aiName : `Tiếng AI (${aiName})`}`
         : !isVi
@@ -2160,8 +2271,8 @@
               ? `Toàn bộ giọng Nữ (${fName})`
               : `Toàn bộ giọng Nam (${mName})`;
       const modeTxt = settings.audio_mode === "separate"
-        ? "tách nhạc nền AI Demucs"
-        : settings.audio_mode === "duck" ? "giảm nhỏ tiếng gốc" : "tắt mặc định tiếng gốc";
+        ? "chỉ tách giọng nói, giữ nguyên 100% âm thanh nền & nhạc hát gốc"
+        : settings.audio_mode === "duck" ? "giảm nhỏ tiếng gốc khi có thoại" : "tắt mặc định tiếng gốc";
       const spdTxt = Math.abs(spd - 1.0) >= 0.02 ? ` · tốc độ ${spd.toFixed(2)}x` : "";
       el.hint.textContent = `${pairTxt}${spdTxt} · ${styleNames[settings.dub_style] || styleNames.natural} · ${modeTxt}.`;
     }
@@ -2302,10 +2413,14 @@
     job.options = { ...(job.options || {}), ...partial };
     if (job.options.voice === "off") {
       stopVoiceNode();
-      if (jobOrigOverride === 0) jobOrigOverride = 100;
+      if (jobOrigOverride === 0 || isYtMode()) jobOrigOverride = 100;
+      prefetchAudioStems();
+      syncDualAudio(true);
     } else {
-      if (jobOrigOverride === 100 && settings.audio_mode !== "separate") {
-        jobOrigOverride = null;
+      if (jobOrigOverride === 100) {
+        jobOrigOverride = isYtMode()
+          ? Math.min(Number(settings.orig_vol), 25)
+          : (job.options.audio_mode === "mute" ? 0 : null);
       }
       syncDualAudio(true);
     }
@@ -2464,6 +2579,11 @@
       clearTimeout(healthRetryTimer);
 
       authProviders = h.auth_providers || h.settings?.auth_providers || { google: false, facebook: false };
+      const srvMaxUpload = Number(h.max_upload_mb || h.settings?.max_upload_mb || 0);
+      if (srvMaxUpload > 0) {
+        maxUploadMb = srvMaxUpload;
+        if (el.uploadMaxMb) el.uploadMaxMb.textContent = String(maxUploadMb);
+      }
       const hasGemini = Boolean(h.gemini || (h.settings && h.settings.has_gemini_key));
 
       el.sys.innerHTML = "";
@@ -2474,7 +2594,13 @@
       } else {
         el.sys.append(chipEl("off", "Đang bảo trì", "Hệ thống AI tạm thời bảo trì"));
       }
-      el.sys.append(chipEl(h.demucs ? "on" : "off", "Tách giọng AI", h.demucs ? "Demucs sẵn sàng" : "Giảm nhỏ tiếng gốc"));
+      const hasSep = Boolean(h.vocal_separation || h.demucs);
+      const sepLabel = h.demucs
+        ? "Demucs AI · tách giọng nói, giữ 100% âm thanh nền"
+        : hasSep
+          ? "STFT siêu tốc · tách giọng nói, giữ 100% âm thanh nền"
+          : "Giảm nhỏ tiếng gốc";
+      el.sys.append(chipEl(hasSep ? "on" : "off", "Tách giọng AI", sepLabel));
 
       if (!hasGemini && !h.whisper) {
         showNotice("<span>Máy chủ AI đang bảo trì ngắn hạn. Vui lòng thử lại sau ít phút.</span>");
@@ -2482,9 +2608,18 @@
         el.notice.hidden = true;
       }
 
-      if (!h.demucs) {
-        const b = $("#audio-separate"); b.disabled = true; b.dataset.locked = "1"; b.title = "Máy chủ dùng chế độ giảm nhỏ tiếng gốc siêu nhanh";
-        if (settings.audio_mode === "separate") settings.audio_mode = "duck";
+      const sepBtn = $("#audio-separate");
+      if (sepBtn) {
+        if (hasSep) {
+          sepBtn.disabled = false;
+          delete sepBtn.dataset.locked;
+          sepBtn.title = "Mặc định: chỉ tách riêng giọng nói để thuyết minh, giữ nguyên 100% âm thanh nền & nhạc hát gốc";
+        } else {
+          sepBtn.disabled = true;
+          sepBtn.dataset.locked = "1";
+          sepBtn.title = "Máy chủ dùng chế độ giảm nhỏ tiếng gốc siêu nhanh";
+          if (settings.audio_mode === "separate") settings.audio_mode = "duck";
+        }
         renderSettings();
       }
       if (h.voices) syncVoiceCatalog(h.voices);
@@ -2707,7 +2842,186 @@
     }
   });
 
-  // ---------------- job lifecycle ----------------
+  // ---------------- job lifecycle & local file upload ----------------
+  const isUploadUrl = (u) => /^upload:\/\//i.test(String(u || ""));
+  const ALLOWED_UPLOAD_EXT_RE = /\.(mp4|mkv|webm|mov|m4v|avi|ts|flv|wmv|mpeg|mpg|3gp|mp3|m4a|wav|ogg|flac|aac|opus|wma)$/i;
+
+  function triggerFilePicker() {
+    if (uploadInFlight || !el.uploadInput) return;
+    el.uploadInput.value = "";
+    el.uploadInput.click();
+  }
+
+  function setUploadUiState(busy, pct = 0, text = "") {
+    uploadInFlight = busy;
+    if (el.uploadBtn) el.uploadBtn.disabled = busy;
+    if (el.submit) el.submit.disabled = busy;
+    if (el.uploadDropbar) el.uploadDropbar.classList.toggle("is-uploading", busy);
+    if (el.uploadProgWrap) el.uploadProgWrap.hidden = !busy;
+    if (el.uploadProgBar) el.uploadProgBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    if (el.uploadProgText && text) el.uploadProgText.textContent = text;
+  }
+
+  async function uploadLocalFile(file) {
+    if (!file || uploadInFlight) return;
+    const isMediaType = /^(video|audio)\//i.test(file.type || "") || ALLOWED_UPLOAD_EXT_RE.test(file.name || "");
+    if (!isMediaType) {
+      const msg = "Định dạng tệp chưa được hỗ trợ. Hãy chọn tệp video/âm thanh như MP4, MKV, WebM, MOV, MP3, M4A, WAV…";
+      if (!el.watch.hidden) {
+        setStatus({ title: "Định dạng tệp không hợp lệ", detail: msg, error: true, showUpload: true, showHome: true });
+      } else {
+        showNotice(`<span>${escapeHtml(msg)}</span>`);
+      }
+      return;
+    }
+    const maxBytes = maxUploadMb * 1024 * 1024;
+    if (file.size <= 0) {
+      showNotice("<span>Tệp đã chọn bị trống. Vui lòng chọn tệp khác.</span>");
+      return;
+    }
+    if (file.size > maxBytes) {
+      const mb = (file.size / (1024 * 1024)).toFixed(1);
+      const msg = `Tệp «${file.name}» có dung lượng ${mb} MB, vượt quá giới hạn tối đa ${maxUploadMb} MB của máy chủ.`;
+      if (!el.watch.hidden) {
+        setStatus({ title: "Tệp vượt quá dung lượng cho phép", detail: msg, error: true, showUpload: true, showHome: true });
+      } else {
+        showNotice(`<span>${escapeHtml(msg)}</span>`);
+      }
+      return;
+    }
+
+    ensureAudioContext(true);
+    stopVoicePreview();
+    el.notice.hidden = true;
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+    const inWatch = !el.watch.hidden;
+    setUploadUiState(true, 2, `Đang tải lên «${file.name}» (${sizeMb} MB)… 0%`);
+    if (inWatch) {
+      setStatus({
+        title: "Đang tải tệp video lên máy chủ…",
+        detail: `${file.name} (${sizeMb} MB) · 0%`,
+        progress: 0.02,
+      });
+    }
+
+    try {
+      await resolveApiBase();
+      const fd = new FormData();
+      fd.append("file", file, file.name);
+      fd.append("target_lang", settings.target_lang);
+      fd.append("voice", settings.voice);
+      fd.append("female_voice", settings.female_voice);
+      fd.append("male_voice", settings.male_voice);
+      fd.append("ai_voice", settings.ai_voice);
+      fd.append("dub_style", settings.dub_style);
+      fd.append("dub_speed", String(Number(settings.dub_speed || 1.0)));
+      fd.append("audio_mode", settings.audio_mode);
+      fd.append("chunk_seconds", String(Number(settings.chunk_seconds)));
+      fd.append("engine", "auto");
+
+      const data = await new Promise((resolveReq, rejectReq) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", api("/api/jobs/upload"), true);
+        const hdrs = authHeaders();
+        for (const [k, v] of Object.entries(hdrs)) {
+          xhr.setRequestHeader(k, v);
+        }
+        xhr.upload.onprogress = (ev) => {
+          if (!ev.lengthComputable || ev.total <= 0) return;
+          const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+          const msg = pct >= 99
+            ? `Đang kiểm tra định dạng «${file.name}» trên máy chủ…`
+            : `Đang tải lên «${file.name}» (${sizeMb} MB)… ${pct}%`;
+          setUploadUiState(true, pct, msg);
+          if (!el.watch.hidden) {
+            setStatus({
+              title: pct >= 99 ? "Đang kiểm tra tệp media…" : "Đang tải tệp video lên máy chủ…",
+              detail: `${file.name} (${sizeMb} MB) · ${pct}%`,
+              progress: Math.max(0.05, pct / 100),
+            });
+          }
+        };
+        xhr.onload = () => {
+          let payload = null;
+          try { payload = JSON.parse(xhr.responseText || "{}"); } catch { payload = null; }
+          if (xhr.status >= 200 && xhr.status < 300 && payload && payload.id) {
+            resolveReq(payload);
+          } else {
+            rejectReq(new Error((payload && payload.detail) || `Không tải lên được tệp (HTTP ${xhr.status || 502})`));
+          }
+        };
+        xhr.onerror = () => rejectReq(new Error("Mất kết nối trong khi tải tệp lên máy chủ. Vui lòng thử lại."));
+        xhr.onabort = () => rejectReq(new Error("Đã huỷ quá trình tải tệp lên."));
+        xhr.send(fd);
+      });
+
+      backendOnline = true;
+      el.notice.hidden = true;
+      setUploadUiState(false, 0, "");
+      openJob(data, { resumeTime: 0 });
+    } catch (err) {
+      const msg = err && /Failed to fetch|Mất kết nối|HTTP 5\d\d/i.test(String(err.message || err))
+        ? "Máy chủ xử lý video AI đang khởi động lại hoặc mất kết nối, vui lòng thử tải lên lại sau vài giây."
+        : (err?.message || "Không tải tệp lên được.");
+      setUploadUiState(false, 0, "");
+      if (!el.watch.hidden) {
+        setStatus({ title: "Không tải lên được tệp này", detail: msg, error: true, showUpload: true, showHome: true });
+      } else {
+        showNotice(
+          `<span>${escapeHtml(msg)}</span>` +
+          '<button type="button" class="link-btn" id="err-upload-retry">Chọn tệp khác</button>'
+        );
+        $("#err-upload-retry")?.addEventListener("click", () => { el.notice.hidden = true; triggerFilePicker(); });
+      }
+      scheduleHealthRetry();
+    }
+  }
+
+  el.uploadBtn?.addEventListener("click", () => { ensureAudioContext(true); triggerFilePicker(); });
+  el.errUploadBtn?.addEventListener("click", () => { ensureAudioContext(true); triggerFilePicker(); });
+  el.uploadDropbar?.addEventListener("click", () => { ensureAudioContext(true); triggerFilePicker(); });
+  el.uploadDropbar?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      ensureAudioContext(true);
+      triggerFilePicker();
+    }
+  });
+  el.uploadInput?.addEventListener("change", () => {
+    const f = el.uploadInput.files && el.uploadInput.files[0];
+    if (f) uploadLocalFile(f);
+  });
+
+  function bindFileDropZone(target) {
+    if (!target) return;
+    let dragDepth = 0;
+    const clearDrag = () => { dragDepth = 0; target.classList.remove("is-dragover"); };
+    target.addEventListener("dragenter", (e) => {
+      if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+      e.preventDefault();
+      dragDepth++;
+      target.classList.add("is-dragover");
+    });
+    target.addEventListener("dragover", (e) => {
+      if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    });
+    target.addEventListener("dragleave", () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) target.classList.remove("is-dragover");
+    });
+    target.addEventListener("drop", (e) => {
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (!files || !files.length) return;
+      e.preventDefault();
+      clearDrag();
+      uploadLocalFile(files[0]);
+    });
+  }
+  bindFileDropZone(el.uploadDropbar);
+  bindFileDropZone(el.form);
+
   el.form.addEventListener("submit", async (e) => {
     e.preventDefault();
     ensureAudioContext(true);
@@ -2799,10 +3113,10 @@
     job = data; cues = []; displayCues = []; seenCueKeys = new Set(); started = false; activeIdx = -1; lastStatus = null;
     pendingSeekTime = Number(resumeTime || 0);
     pollInFlight = false;
-    dubMuted = false; origMuted = false;
+    dubMuted = false; origSpeechMuted = false; origMuted = false;
     if (data.options && data.options.voice === "off") jobOrigOverride = 100;
     else if (data.options && data.options.audio_mode === "mute") jobOrigOverride = 0;
-    else if (data.player_mode === "youtube" || (data.options && data.options.audio_mode === "duck")) jobOrigOverride = Math.min(Number(settings.orig_vol), 25);
+    else if (data.player_mode === "youtube") jobOrigOverride = Math.min(Number(settings.orig_vol), 25);
     else jobOrigOverride = null;
 
     history.replaceState(null, "", `#job=${data.id}`);
@@ -2815,7 +3129,12 @@
     updateDownloadLink();
     renderVolumeUi();
     syncWatchVoiceUi();
-    setStatus({ title: "Đang lấy link video…", detail: "Đang kết nối tới nền tảng", progress: null });
+    const isLocal = data.source_type === "upload" || isUploadUrl(data.url);
+    setStatus({
+      title: isLocal ? "Đang đọc tệp video tải lên…" : "Đang lấy link video…",
+      detail: isLocal ? "Đang tách đoạn âm thanh và hình ảnh từ tệp của bạn" : "Đang kết nối tới nền tảng",
+      progress: null,
+    });
     update(data);
     persistActiveJob(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2959,11 +3278,14 @@
     if ((info.title && info.title !== prevTitle) || (trTitle && trTitle !== prevTitleTr)) persistActiveJob(true);
 
     const engineLabel = d.player_mode === "youtube" ? "YouTube HD · Gemini AI" : (d.engine === "gemini" ? "Gemini AI" : "Whisper AI");
-    const voiceBadge = d.options.voice === "ai"
-      ? "Tiếng AI"
-      : d.options.voice === "off"
-        ? "Chỉ phụ đề"
-        : d.demucs ? "Tách giọng Demucs" : d.options.audio_mode === "mute" ? "Tắt tiếng gốc" : "Giảm nhỏ tiếng gốc";
+    const sepTag = d.options.audio_mode === "separate"
+      ? (d.demucs ? "Tách giọng Demucs" : "Tách giọng STFT · giữ 100% nền")
+      : d.options.audio_mode === "mute" ? "Tắt tiếng gốc" : "Giảm nhỏ tiếng gốc";
+    const voiceBadge = d.options.voice === "off"
+      ? "Chỉ phụ đề"
+      : d.options.voice === "ai"
+        ? `CapCut AI · ${sepTag}`
+        : sepTag;
     const parts = [
       info.extractor,
       `${d.language || "Đang nhận diện ngôn ngữ"} → ${LANGS[d.options.target_lang] || d.options.target_lang}`,
@@ -2987,15 +3309,33 @@
     renderLogs(d.logs || []);
 
     if (d.status === "error") {
-      const needsAuth = /cookies|đăng nhập|bot|API_KEY/i.test(d.error || "");
-      setStatus({ title: "Không dịch được video này", detail: d.error, error: true, retry: true, showCfg: needsAuth, showHome: true });
+      const errText = d.error || "";
+      const isCloudflare = d.error_code === "cloudflare_antibot" || /cloudflare|anti-bot/i.test(errText);
+      const isBlocked403 = d.error_code === "http_403" || d.error_code === "auth_required" || /http 403|từ chối truy cập|xác thực/i.test(errText);
+      const isLocalErr = d.source_type === "upload" || isUploadUrl(d.url);
+      setStatus({
+        title: isCloudflare
+          ? "Trang nguồn chặn truy cập tự động (Cloudflare)"
+          : (isLocalErr ? "Không xử lý được tệp tải lên" : "Không dịch được video này"),
+        detail: errText,
+        error: true,
+        retry: !isCloudflare && !isLocalErr,
+        showUpload: isCloudflare || isBlocked403 || isLocalErr,
+        showCfg: false,
+        showHome: true,
+      });
       return syncStopResumeBtn();
     }
     if (!started) {
+      const isLocal = d.source_type === "upload" || isUploadUrl(d.url);
       if (d.published >= Math.min(NEED_SEGMENTS, d.segments_total || NEED_SEGMENTS) || (d.published > 0 && d.status !== "processing")) {
         startPlayer();
       } else if (d.status === "resolving") {
-        setStatus({ title: "Đang lấy link video…", detail: "Đang kết nối tới nền tảng gốc", progress: null });
+        setStatus({
+          title: isLocal ? "Đang đọc tệp video tải lên…" : "Đang lấy link video…",
+          detail: isLocal ? "Đang tách đoạn từ tệp của bạn" : "Đang kết nối tới nền tảng gốc",
+          progress: null,
+        });
       } else if (d.status === "paused") {
         setStatus({ title: "Đã tạm dừng dịch", detail: "Bấm «Tiếp tục dịch» bên dưới video để tiếp tục dịch ngay.", progress: null });
       } else if (d.status === "processing") {
@@ -3003,15 +3343,15 @@
         setStatus({
           title: d.player_mode === "youtube"
             ? "Đang dịch trực tiếp YouTube bằng Gemini AI…"
-            : (d.segments_received ? "Đang dịch và lồng tiếng những đoạn đầu…" : "Đang nhận luồng video…"),
+            : (d.segments_received ? "Đang dịch và lồng tiếng những đoạn đầu…" : (isLocal ? "Đang tách đoạn tệp tải lên…" : "Đang nhận luồng video…")),
           detail: d.segments_received
             ? `Đã xong ${d.segments_done}${total} đoạn. Video sẽ tự phát ngay khi ${Math.min(NEED_SEGMENTS, d.segments_total || NEED_SEGMENTS)} đoạn đầu sẵn sàng.`
-            : "Đang tải luồng trực tiếp và cắt thành từng phân đoạn",
+            : (isLocal ? "Đang cắt tệp tải lên thành từng phân đoạn ngắn để dịch nhanh" : "Đang tải luồng trực tiếp và cắt thành từng phân đoạn"),
           progress: d.segments_received ? (d.published + 0.45 * Math.max(0, d.segments_received - d.published)) / NEED_SEGMENTS : null,
           thumb: info.thumbnail,
         });
       } else if (d.published === 0) {
-        setStatus({ title: "Không nhận được nội dung", detail: "Luồng video kết thúc trước khi có đoạn nào được xử lý.", error: true, retry: true, showHome: true });
+        setStatus({ title: "Không nhận được nội dung", detail: "Luồng video kết thúc trước khi có đoạn nào được xử lý.", error: true, retry: !isLocal, showUpload: isLocal, showHome: true });
       }
     }
     syncStopResumeBtn();
@@ -3066,11 +3406,18 @@
     }
   }
 
+  function wantOrigSpeechStem() {
+    if (!useWebAudioOrig() || isYtMode()) return false;
+    const voiceOff = Boolean(job && job.options && job.options.voice === "off");
+    return voiceOff || (!origSpeechMuted && effectiveOrigSpeechVol() > 0);
+  }
+
   function fetchStemBuffer(jobId, kind, segIdx, map, version = 1, voiceFile = "", attempt = 0) {
     const isVoice = kind === "voice";
+    const isSpeech = kind === "speech";
     const pad = String(segIdx).padStart(5, "0");
-    const fname = isVoice ? (voiceFile || `voice_${pad}.mp3`) : `bg_${pad}.mp3`;
-    const stemKey = isVoice ? `${fname}|${version}` : `bg:${segIdx}`;
+    const fname = isVoice ? (voiceFile || `voice_${pad}.mp3`) : (isSpeech ? `speech_${pad}.mp3` : `bg_${pad}.mp3`);
+    const stemKey = isVoice ? `${fname}|${version}` : `${kind}:${segIdx}`;
 
     if (isVoice && voiceDecodedCache.has(stemKey)) {
       const cached = voiceDecodedCache.get(stemKey);
@@ -3125,6 +3472,7 @@
     const t = started ? getPlayerTime() : 0;
     const curK = Math.max(0, findAudioSegmentIndex(segs, t));
     const voiceEnabled = job.options && job.options.voice !== "off";
+    const wantSpeech = wantOrigSpeechStem();
     const aheadCnt = IS_MOBILE_DEVICE ? 2 : 3;
     const keepBehind = IS_MOBILE_DEVICE ? 2 : 4;
 
@@ -3140,6 +3488,9 @@
       if (useWebAudioOrig() && !isYtMode() && !(bgBuffers.get(s.i) instanceof AudioBuffer)) {
         fetchStemBuffer(job.id, "bg", s.i, bgBuffers, 1);
       }
+      if (wantSpeech && s.speech && !(speechBuffers.get(s.i) instanceof AudioBuffer)) {
+        fetchStemBuffer(job.id, "speech", s.i, speechBuffers, 1);
+      }
     }
 
     if (curK > keepBehind + 1) {
@@ -3148,6 +3499,7 @@
         if (key < minKeep) { voiceBuffers.delete(key); voiceBufferKeys.delete(key); }
       }
       for (const key of bgBuffers.keys()) if (key < minKeep) bgBuffers.delete(key);
+      for (const key of speechBuffers.keys()) if (key < minKeep) speechBuffers.delete(key);
     }
   }
 
@@ -3170,9 +3522,19 @@
     }
   }
 
+  function stopSpeechNode() {
+    if (activeSpeechNode) {
+      const s = activeSpeechNode;
+      activeSpeechNode = null;
+      activeSpeechSeg = -1;
+      try { s.onended = null; s.stop(); s.disconnect(); } catch { /* ignore */ }
+    }
+  }
+
   function stopStemNodes() {
     stopVoiceNode();
     stopBgNode();
+    stopSpeechNode();
   }
 
   function syncDualAudio(force = false) {
@@ -3197,9 +3559,10 @@
     const rate = getPlayerRate();
     const voiceEnabled = job.options && job.options.voice !== "off" && segMeta.voice;
     const offset = Math.max(0, t - segMeta.start);
+    const hwLat = Math.min(0.14, Math.max(0, Number(audioCtx.outputLatency || audioCtx.baseLatency || 0)));
     const nowPerf = performance.now();
 
-    // --- Kênh giọng thuyết minh (đổi giọng mượt mà, chỉ thay thế khi buffer mới sẵn sàng) ---
+    // --- Kênh 1: Giọng thuyết minh (khớp khẩu hình, đổi giọng mượt mà không ngắt quãng) ---
     if (!voiceEnabled) {
       stopVoiceNode();
     } else {
@@ -3210,7 +3573,6 @@
         fetchStemBuffer(job.id, "voice", segMeta.i, voiceBuffers, Number(segMeta.v || 1), segMeta.vf || "");
       }
       const driftLim = isYtMode() ? 0.28 : 0.22;
-      const hwLat = Math.min(0.14, Math.max(0, Number(audioCtx.outputLatency || audioCtx.baseLatency || 0)));
       const expectedT = activeVoiceVideoAnchor + (audioCtx.currentTime - activeVoiceCtxStart) * rate;
       const drifted = activeVoiceNode && Math.abs(expectedT - t) > driftLim && (nowPerf - lastDriftResyncAt > 1500);
       const keySwapped = Boolean(loadedKey && activeVoiceKey !== loadedKey);
@@ -3241,12 +3603,12 @@
       }
     }
 
-    // --- Kênh âm thanh gốc/nhạc nền riêng qua WebAudio origGain khi video dùng luồng âm tĩnh (silent_video_track) ---
+    // --- Kênh 2: Âm thanh nền + hiệu ứng + nhạc hát gốc nguyên bản (bg_*.mp3 -> origGain) ---
     if (useWebAudioOrig() && segMeta.bg !== false) {
       const needBgRestart = force || !activeBgNode || activeBgSeg !== segMeta.i;
       if (needBgRestart) {
         const bBuf = bgBuffers.get(segMeta.i);
-        const bgOffset = Math.max(0, offset + Math.min(0.14, Math.max(0, Number(audioCtx.outputLatency || audioCtx.baseLatency || 0))));
+        const bgOffset = Math.max(0, offset + hwLat);
         if (bBuf instanceof AudioBuffer && bgOffset < bBuf.duration - 0.03) {
           stopBgNode();
           const bSrc = audioCtx.createBufferSource();
@@ -3267,6 +3629,38 @@
           fetchStemBuffer(job.id, "bg", segMeta.i, bgBuffers, 1);
         }
       }
+    }
+
+    // --- Kênh 3: Giọng nói gốc đã tách riêng (speech_*.mp3 -> origSpeechGain, mặc định 0%, tăng/giảm độc lập) ---
+    if (!useWebAudioOrig() || !segMeta.speech) {
+      stopSpeechNode();
+    } else if (wantOrigSpeechStem()) {
+      const needSpeechRestart = force || !activeSpeechNode || activeSpeechSeg !== segMeta.i;
+      if (needSpeechRestart) {
+        const sBuf = speechBuffers.get(segMeta.i);
+        const speechOffset = Math.max(0, offset + hwLat);
+        if (sBuf instanceof AudioBuffer && speechOffset < sBuf.duration - 0.03) {
+          stopSpeechNode();
+          const sSrc = audioCtx.createBufferSource();
+          sSrc.buffer = sBuf;
+          sSrc.playbackRate.value = rate;
+          sSrc.connect(origSpeechGain);
+          sSrc.start(0, speechOffset);
+          activeSpeechNode = sSrc;
+          activeSpeechSeg = segMeta.i;
+          sSrc.onended = () => {
+            if (activeSpeechNode === sSrc) {
+              activeSpeechNode = null;
+              activeSpeechSeg = -1;
+              syncDualAudio(true);
+            }
+          };
+        } else if (!sBuf) {
+          fetchStemBuffer(job.id, "speech", segMeta.i, speechBuffers, 1);
+        }
+      }
+    } else if (activeSpeechNode && activeSpeechSeg !== segMeta.i) {
+      stopSpeechNode();
     }
   }
 
@@ -3507,11 +3901,22 @@
     const src = recoveryItem || loadActiveJobSnapshot();
     if (src && src.url) {
       ensureAudioContext(true);
-      createJob(src.url, { resumeTime: Number(src.last_time || 0) });
+      if (isUploadUrl(src.url)) {
+        triggerFilePicker();
+      } else {
+        createJob(src.url, { resumeTime: Number(src.last_time || 0) });
+      }
     }
   });
   el.retryBtn.addEventListener("click", () => {
-    if (job) { ensureAudioContext(true); el.input.value = job.url; createJob(job.url); }
+    if (!job) return;
+    ensureAudioContext(true);
+    if (job.source_type === "upload" || isUploadUrl(job.url)) {
+      triggerFilePicker();
+    } else {
+      el.input.value = job.url;
+      createJob(job.url);
+    }
   });
   el.statusHomeBtn.addEventListener("click", goHome);
 
@@ -3585,7 +3990,7 @@
     }
   });
 
-  function setStatus({ title, detail = "", progress, error = false, retry = false, play = false, resume = false, showCfg = false, showHome = false, thumb }) {
+  function setStatus({ title, detail = "", progress, error = false, retry = false, play = false, resume = false, showUpload = false, showCfg = false, showHome = false, thumb }) {
     el.status.classList.remove("gone");
     el.status.classList.toggle("error", error);
     el.statusTitle.textContent = title;
@@ -3596,6 +4001,7 @@
     if (typeof progress === "number") el.statusBar.style.width = `${Math.max(5, Math.min(100, progress * 100))}%`;
     el.playBtn.hidden = !play;
     el.resumeJobBtn.hidden = !resume;
+    if (el.errUploadBtn) el.errUploadBtn.hidden = !showUpload;
     el.retryBtn.hidden = !retry;
     el.errCookiesBtn.hidden = true;
     el.statusHomeBtn.hidden = !showHome;
@@ -3616,6 +4022,7 @@
     voiceBufferKeys.clear();
     voiceDecodedCache.clear();
     bgBuffers.clear();
+    speechBuffers.clear();
     loadingStems.clear();
     lastDriftResyncAt = 0;
     lastSubMetaKey = "";
@@ -3662,6 +4069,10 @@
       if (recoveryItem && recoveryItem.url) {
         const targetUrl = recoveryItem.url;
         const seekTo = Number(recoveryItem.last_time || 0);
+        if (isUploadUrl(targetUrl)) {
+          triggerFilePicker();
+          return;
+        }
         el.stop.disabled = true; el.stop.textContent = "Đang tiếp tục…";
         await createJob(targetUrl, { resumeTime: seekTo });
       }
@@ -3716,6 +4127,11 @@
         } catch { /* rơi xuống tạo phiên dịch tiếp ở đúng mốc đang xem */ }
       }
       const resumeUrl = job.url;
+      if (job.source_type === "upload" || isUploadUrl(resumeUrl)) {
+        syncStopResumeBtn();
+        triggerFilePicker();
+        return;
+      }
       const resumeAt = started ? getPlayerTime() : Number(pendingSeekTime || 0);
       await createJob(resumeUrl, { resumeTime: resumeAt });
     }

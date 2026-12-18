@@ -463,10 +463,70 @@ main { position: relative; z-index: 5; flex: 1; width: 100%; max-width: 1440px; 
 .btn-paste:hover { color: var(--text); background: hsl(0 0% 100% / .13); }
 .btn-paste:active { transform: scale(.96); }
 .btn-paste.ok { color: var(--accent-ink); background: var(--ok); box-shadow: none; }
+.btn-upload {
+  color: var(--text);
+  background: var(--pill-bg);
+  box-shadow: 0 0 0 1px var(--pill-border) inset;
+}
+.btn-upload:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--text); }
 .url-bar .btn { height: 48px; padding: 0 22px; font-size: 15px; }
 .url-bar.shake { animation: shake .4s; }
 .url-bar.pulse-focus { box-shadow: var(--shadow), 0 0 0 2px var(--accent) inset, 0 0 0 7px var(--glow-a); transform: translateY(-2px); }
+.url-bar.is-dragover {
+  box-shadow: var(--shadow), 0 0 0 2px var(--accent) inset, 0 0 0 7px var(--glow-a);
+  transform: translateY(-2px);
+}
 .platform-pill.is-picked { color: var(--text); background: var(--pill-bg); box-shadow: 0 0 0 1px var(--pill-border) inset; }
+
+/* Khu vực kéo thả / tải tệp video & âm thanh cục bộ */
+.upload-dropbar {
+  margin: 12px auto 0; padding: 11px 16px; border-radius: 16px; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  text-align: left;
+  background: var(--card-sheen), color-mix(in srgb, var(--surface) 76%, transparent);
+  border: 1px dashed var(--line-2);
+  transition: border-color .2s ease, background .2s ease, transform .18s ease, box-shadow .2s ease;
+}
+.upload-dropbar:hover, .upload-dropbar:focus-visible {
+  outline: none;
+  border-color: var(--pill-border);
+  background: var(--card-sheen), color-mix(in srgb, var(--surface-2) 86%, transparent);
+  box-shadow: 0 0 0 4px var(--glow-a);
+  transform: translateY(-1px);
+}
+.upload-dropbar.is-dragover {
+  border-color: var(--accent);
+  border-style: solid;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  box-shadow: 0 0 0 5px var(--glow-a);
+  transform: translateY(-2px);
+}
+.upload-dropbar.is-uploading { pointer-events: none; border-style: solid; border-color: var(--pill-border); }
+.upload-drop-main { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1 1 260px; }
+.upload-drop-icon { width: 22px; height: 22px; color: var(--accent); flex: 0 0 auto; }
+.upload-drop-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.upload-drop-copy strong { font-size: 13.5px; font-weight: 700; color: var(--text); line-height: 1.3; }
+.upload-drop-copy span { font-size: 12px; color: var(--text-2); line-height: 1.35; }
+.upload-drop-cta {
+  height: 32px; padding: 0 14px; border-radius: 999px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12.5px; font-weight: 700; color: var(--text);
+  background: var(--pill-bg); box-shadow: 0 0 0 1px var(--pill-border) inset;
+}
+.upload-progress-wrap {
+  width: 100%; display: flex; flex-direction: column; gap: 6px; padding-top: 4px;
+}
+.upload-progress-wrap[hidden] { display: none; }
+.upload-progress-track {
+  width: 100%; height: 6px; border-radius: 999px; overflow: hidden;
+  background: hsl(0 0% 100% / .10);
+}
+.upload-progress-track i {
+  display: block; height: 100%; width: 0%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width .16s ease;
+}
+#upload-progress-text { font-size: 12px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
 
 /* Thanh nền tảng tương tác năng động */
 .platform-pills {
@@ -486,6 +546,7 @@ main { position: relative; z-index: 5; flex: 1; width: 100%; max-width: 1440px; 
 .pd-fb { background: #3b82f6; }
 .pd-tt { background: #ff5e84; }
 .pd-dy { background: #38e8c6; }
+.pd-direct { background: #a78bfa; }
 .pd-more { background: var(--accent); }
 
 .samples {
@@ -877,7 +938,8 @@ body.fs-lock .stage {
   background: hsl(0 0% 7% / .94); box-shadow: var(--shadow), 0 0 0 1px var(--line-2) inset;
   backdrop-filter: blur(10px);
 }
-.fs-vol-row { display: grid; grid-template-columns: 96px 1fr 42px; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
+.fs-vol-row { display: grid; grid-template-columns: 102px 1fr 42px; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
+.fs-vol-row[hidden] { display: none; }
 .fs-vol-row input[type="range"] { width: 100%; }
 .fs-vol-row output { text-align: right; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; font-size: 12px; }
 
@@ -895,13 +957,15 @@ body.fs-lock .stage {
 .meta-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .mixer-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
   padding: 12px 16px; border-radius: var(--radius-sm);
   background: var(--card-sheen), linear-gradient(180deg, var(--surface), var(--bg-2));
   box-shadow: 0 0 0 1px var(--line-2) inset;
 }
-.vol-control { flex: 1 1 230px; min-width: 0; display: flex; align-items: center; gap: 10px; }
-.vol-control input[type="range"] { flex: 1 1 90px; min-width: 72px; width: auto; }
+.vol-control { flex: 1 1 195px; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.vol-control[hidden] { display: none; }
+.vol-control .field-label { white-space: nowrap; }
+.vol-control input[type="range"] { flex: 1 1 76px; min-width: 64px; width: auto; }
 .vol-btn {
   width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center;
   border: 0; border-radius: 9px; cursor: pointer;
@@ -1347,6 +1411,8 @@ html[data-theme="noel2027"] .drawer-theme-row .theme-chip[data-theme-val="noel20
   .url-bar input, .text-input, .text-area, .select select { font-size: 16px; }
   .btn-paste span { display: none; }
   .btn-paste { padding: 0 10px; height: 36px; }
+  .upload-dropbar { padding: 10px 12px; gap: 8px; }
+  .upload-drop-cta { width: 100%; }
   .fun-strip { padding: 10px 12px; }
   .fun-action-btn { width: 100%; justify-content: center; }
   .settings { grid-template-columns: 1fr; padding: 16px; }
