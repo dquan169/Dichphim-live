@@ -23,7 +23,7 @@ pinned: false
 
 # Quân Học Giỏi (dquan169-dichphim)
 
-Giao diện web dịch phim trực tiếp có phụ đề song ngữ, tách nhạc nền Demucs AI và 25 giọng thuyết minh tiếng Việt & CapCut AI.
+Giao diện web dịch phim trực tiếp có phụ đề song ngữ, thuyết minh khớp khẩu hình, chỉ tách giọng nói giữ nguyên 100% âm thanh nền & nhạc hát gốc cùng 41 giọng dịch CapCut AI và 13 giọng Nam/Nữ.
 """
 
 
